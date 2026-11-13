@@ -12,8 +12,7 @@ L'accès à la base SQLlite se fait par SQLAlchemy
 ## Extension Continue pour accès IA
 Ouvrir le ficheir `config.yaml` avec l'engrenage de la fenêtre Continue  
 Obtenir une clé API <https://aistudio.google.com>  
-`[REDACTED]`  
-<https://aistudio.google.com/api-keys>
+ou <https://openrouter.ai/activity>
 
 
 ## création environnement
