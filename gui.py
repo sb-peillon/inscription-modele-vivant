@@ -3,17 +3,42 @@ from database import SessionLocal
 import crud
 import schemas
 
+def mask_telephone(tel: str) -> str:
+    """Masque tous les chiffres d'un numéro de téléphone par des astérisques, sauf les 2 derniers."""
+    if not tel:
+        return ""
+    digits_indices = [i for i, c in enumerate(tel) if c.isdigit()]
+    if len(digits_indices) <= 2:
+        return tel
+    last_two_indices = set(digits_indices[-2:])
+    return "".join(c if (not c.isdigit() or i in last_two_indices) else "*" for i, c in enumerate(tel))
+
 async def flet_main(page: ft.Page):
-    page.title = "Inscription - Modèle Vivant"
+    page.title = "Atelier Blanc - Modèle vivant"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 20
     page.scroll = ft.ScrollMode.AUTO
 
-    # Form fields
-    txt_nom = ft.TextField(label="Nom *", width=350)
+    # Variable pour mémoriser le vrai numéro de téléphone lors de l'auto-complétion
+    real_telephone = [None]
+
+    # Form fields : Email en tête, puis Prénom, puis Nom
+    txt_email = ft.TextField(
+        label="Adresse Email *",
+        width=350,
+        hint_text="Entrez votre email pour auto-compléter",
+        autofocus=True
+    )
     txt_prenom = ft.TextField(label="Prénom *", width=350)
-    txt_email = ft.TextField(label="Adresse Email *", width=350)
+    txt_nom = ft.TextField(label="Nom *", width=350)
     txt_tel = ft.TextField(label="Téléphone", width=350)
+    
+    # Si l'utilisateur modifie manuellement le téléphone dans le formulaire
+    def on_tel_changed(e):
+        if "*" not in (txt_tel.value or ""):
+            real_telephone[0] = txt_tel.value.strip() if txt_tel.value else None
+
+    txt_tel.on_change = on_tel_changed
     
     dd_session = ft.Dropdown(
         label="Session d'atelier *",
@@ -22,7 +47,55 @@ async def flet_main(page: ft.Page):
     )
 
     # Message feedback
-    status_text = ft.Text(value="", color=ft.colors.GREEN_600, weight=ft.FontWeight.BOLD)
+    status_text = ft.Text(value="", color=ft.colors.GREEN_700, weight=ft.FontWeight.BOLD)
+
+    # Suivi de l'email auto-complété
+    autocompleted_email = [None]
+
+    # Auto-complétion dès que l'adresse email est saisie ou modifiée
+    async def email_changed(e):
+        email_val = (txt_email.value or "").strip().lower()
+        if "@" in email_val and "." in email_val:
+            db = SessionLocal()
+            try:
+                user = crud.get_user_by_email(db, email_val)
+                if user:
+                    txt_prenom.value = user.prenom or ""
+                    txt_nom.value = user.nom or ""
+                    # Mémoriser le vrai numéro et n'afficher que le numéro masqué dans le formulaire
+                    real_telephone[0] = user.telephone
+                    txt_tel.value = mask_telephone(user.telephone)
+                    status_text.value = f"Utilisateur reconnu : {user.prenom} {user.nom}"
+                    status_text.color = ft.colors.BLUE_700
+                    autocompleted_email[0] = email_val
+                    await page.update_async()
+                    return
+                else:
+                    # L'email est valide mais n'existe pas en base
+                    if autocompleted_email[0] is not None:
+                        txt_prenom.value = ""
+                        txt_nom.value = ""
+                        txt_tel.value = ""
+                        real_telephone[0] = None
+                        status_text.value = ""
+                        autocompleted_email[0] = None
+                        await page.update_async()
+                        return
+            finally:
+                db.close()
+        else:
+            # L'email a été effacé ou n'est plus une adresse valide
+            if autocompleted_email[0] is not None:
+                txt_prenom.value = ""
+                txt_nom.value = ""
+                txt_tel.value = ""
+                real_telephone[0] = None
+                status_text.value = ""
+                autocompleted_email[0] = None
+                await page.update_async()
+
+    txt_email.on_change = email_changed
+    txt_email.on_blur = email_changed
 
     # Dictionnaires pour stocker les tables principales et d'attente par session_id
     main_tables = {}
@@ -31,7 +104,7 @@ async def flet_main(page: ft.Page):
 
     tabs_control = ft.Tabs(
         selected_index=0,
-        animation_duration=300,
+        animation_duration=200,
         tabs=[],
         expand=1
     )
@@ -42,8 +115,6 @@ async def flet_main(page: ft.Page):
                 ft.DataColumn(ft.Text("Rang" if is_waitlist else "N°")),
                 ft.DataColumn(ft.Text("Nom")),
                 ft.DataColumn(ft.Text("Prénom")),
-                ft.DataColumn(ft.Text("Email")),
-                ft.DataColumn(ft.Text("Téléphone")),
                 ft.DataColumn(ft.Text("Date inscription")),
                 ft.DataColumn(ft.Text("Action")),
             ],
@@ -95,7 +166,7 @@ async def flet_main(page: ft.Page):
                             tbl_main,
                             ft.Divider(height=20),
                             wait_box
-                        ], scroll=ft.ScrollMode.AUTO),
+                        ], scroll=ft.ScrollMode.AUTO, height=320),
                         padding=10
                     )
 
@@ -133,7 +204,7 @@ async def flet_main(page: ft.Page):
                         await page.update_async()
                     return delete_click
 
-                # 1. Remplissage des inscrits confirmés
+                # 1. Remplissage des inscrits confirmés (sans email ni téléphone)
                 for idx, reg in enumerate(main_regs, start=1):
                     user = reg.user
                     date_str = reg.created_at.strftime("%d/%m %H:%M") if reg.created_at else "-"
@@ -142,8 +213,6 @@ async def flet_main(page: ft.Page):
                             ft.DataCell(ft.Text(f"#{idx}")),
                             ft.DataCell(ft.Text(user.nom if user else "-")),
                             ft.DataCell(ft.Text(user.prenom if user else "-")),
-                            ft.DataCell(ft.Text(user.email if user else "-")),
-                            ft.DataCell(ft.Text(user.telephone or "-")),
                             ft.DataCell(ft.Text(date_str)),
                             ft.DataCell(
                                 ft.IconButton(
@@ -157,7 +226,7 @@ async def flet_main(page: ft.Page):
                     )
                     main_tables[sess.id].rows.append(row)
 
-                # 2. Remplissage de la liste d'attente
+                # 2. Remplissage de la liste d'attente (sans email ni téléphone)
                 for idx, reg in enumerate(wait_regs, start=1):
                     user = reg.user
                     date_str = reg.created_at.strftime("%d/%m %H:%M") if reg.created_at else "-"
@@ -166,8 +235,6 @@ async def flet_main(page: ft.Page):
                             ft.DataCell(ft.Text(f"Attente #{idx}", color=ft.colors.ORANGE_800, weight=ft.FontWeight.BOLD)),
                             ft.DataCell(ft.Text(user.nom if user else "-")),
                             ft.DataCell(ft.Text(user.prenom if user else "-")),
-                            ft.DataCell(ft.Text(user.email if user else "-")),
-                            ft.DataCell(ft.Text(user.telephone or "-")),
                             ft.DataCell(ft.Text(date_str)),
                             ft.DataCell(
                                 ft.IconButton(
@@ -194,7 +261,7 @@ async def flet_main(page: ft.Page):
             db.close()
 
     async def submit_click(e):
-        if not txt_nom.value or not txt_prenom.value or not txt_email.value or not dd_session.value:
+        if not txt_email.value or not txt_prenom.value or not txt_nom.value or not dd_session.value:
             status_text.value = "Veuillez remplir tous les champs obligatoires (*)."
             status_text.color = ft.colors.RED
             await page.update_async()
@@ -203,11 +270,21 @@ async def flet_main(page: ft.Page):
         db = SessionLocal()
         try:
             session_id = int(dd_session.value)
+            
+            # Déterminer la valeur réelle du téléphone à enregistrer
+            tel_to_save = None
+            if txt_tel.value:
+                # Si le champ affiché contient des étoiles, on réutilise le vrai numéro mémorisé
+                if "*" in txt_tel.value and real_telephone[0]:
+                    tel_to_save = real_telephone[0]
+                else:
+                    tel_to_save = txt_tel.value.strip()
+
             reg_schema = schemas.UserRegistrationCreate(
-                nom=txt_nom.value.strip(),
+                email=txt_email.value.strip().lower(),
                 prenom=txt_prenom.value.strip(),
-                email=txt_email.value.strip(),
-                telephone=txt_tel.value.strip() if txt_tel.value else None,
+                nom=txt_nom.value.strip(),
+                telephone=tel_to_save,
                 session_id=session_id
             )
             crud.register_user_to_session(db, reg_schema)
@@ -224,10 +301,11 @@ async def flet_main(page: ft.Page):
                 status_text.color = ft.colors.GREEN_600
 
             # Reset form inputs
-            txt_nom.value = ""
-            txt_prenom.value = ""
             txt_email.value = ""
+            txt_prenom.value = ""
+            txt_nom.value = ""
             txt_tel.value = ""
+            real_telephone[0] = None
         except Exception as ex:
             status_text.value = f"Erreur lors de l'inscription : {ex}"
             status_text.color = ft.colors.RED
@@ -242,28 +320,45 @@ async def flet_main(page: ft.Page):
         icon=ft.icons.APP_REGISTRATION,
         on_click=submit_click,
         color=ft.colors.WHITE,
-        bgcolor=ft.colors.BLUE,
+        bgcolor=ft.colors.BLUE_800,
+        height=45,
     )
 
     await load_data()
 
+    # En-tête avec titre "Atelier Blanc" et sous-titre "Modèle vivant"
+    header_section = ft.Column([
+        ft.Row([
+            ft.Icon(ft.icons.PALETTE, size=38, color=ft.colors.BLUE_900),
+            ft.Text("Atelier Blanc", theme_style=ft.TextThemeStyle.HEADLINE_LARGE, weight=ft.FontWeight.BOLD, color=ft.colors.BLUE_900),
+        ], alignment=ft.MainAxisAlignment.START, spacing=12),
+        ft.Text("Modèle vivant", theme_style=ft.TextThemeStyle.TITLE_LARGE, italic=True, color=ft.colors.GREY_800),
+    ], spacing=4)
+
+    # Formulaire d'inscription : Email -> Prénom -> Nom -> Téléphone -> Session
+    form_section = ft.Column([
+        ft.Text("Formulaire d'inscription", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+        txt_email,
+        txt_prenom,
+        txt_nom,
+        txt_tel,
+        dd_session,
+        btn_submit,
+        status_text,
+    ], spacing=12)
+
+    # Liste des inscrits par atelier
+    tables_section = ft.Column([
+        ft.Text("Inscrits par Atelier", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+        tabs_control
+    ], spacing=12)
+
     await page.add_async(
         ft.Column([
-            ft.Row([
-                ft.Icon(ft.icons.BRUSH, size=32, color=ft.colors.BLUE_700),
-                ft.Text("Gestion des Inscriptions - Modèle Vivant", theme_style=ft.TextThemeStyle.HEADLINE_MEDIUM, weight=ft.FontWeight.BOLD),
-            ], alignment=ft.MainAxisAlignment.START),
+            header_section,
+            ft.Divider(color=ft.colors.BLUE_200, thickness=2),
+            form_section,
             ft.Divider(),
-            ft.Text("Formulaire d'inscription", theme_style=ft.TextThemeStyle.TITLE_LARGE),
-            txt_nom,
-            txt_prenom,
-            txt_email,
-            txt_tel,
-            dd_session,
-            btn_submit,
-            status_text,
-            ft.Divider(),
-            ft.Text("Inscrits par Atelier", theme_style=ft.TextThemeStyle.TITLE_LARGE),
-            tabs_control
+            tables_section,
         ], spacing=15)
     )
