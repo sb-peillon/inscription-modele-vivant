@@ -1,6 +1,16 @@
 # Journal des modifications (Changelog)
 
-Toutes les modifications notables de ce projet seront documentées dans ce fichier.
+Toutes les modifications notables du projet sont documentées dans ce fichier.
+
+## v0.2.1 - 2026-11-13
+
+### Added
+* Form autocompletion
+
+### Fixed
+* Masked mails and phones
+
+---
 
 ## v0.2.0 - 2026-11-13
 
@@ -8,7 +18,7 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 * Add waiting lists
 
 ### Fixed
-* 3 SQL tables, one for uers, sessions & registrations
+* 3 SQL tables, one for users, sessions & registrations
 
 ---
 
