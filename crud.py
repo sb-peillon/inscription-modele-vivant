@@ -2,24 +2,111 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 
+# --- USERS ---
+def get_users(db: Session):
+    return db.query(models.User).order_by(models.User.id.asc()).all()
+
+def get_user_by_email(db: Session, email: str):
+    return db.query(models.User).filter(models.User.email == email).first()
+
+def get_user_by_name_and_email(db: Session, nom: str, prenom: str, email: str):
+    return db.query(models.User).filter(
+        models.User.nom == nom,
+        models.User.prenom == prenom,
+        models.User.email == email
+    ).first()
+
+def create_user(db: Session, user: schemas.UserCreate):
+    db_user = models.User(
+        nom=user.nom,
+        prenom=user.prenom,
+        email=user.email,
+        telephone=user.telephone
+    )
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone: str = None):
+    # On cherche par email ou par nom+prenom+email
+    db_user = get_user_by_email(db, email)
+    if not db_user:
+        db_user = models.User(
+            nom=nom,
+            prenom=prenom,
+            email=email,
+            telephone=telephone
+        )
+        db.add(db_user)
+        db.commit()
+        db.refresh(db_user)
+    else:
+        # Met à jour le téléphone s'il a été renseigné
+        if telephone and db_user.telephone != telephone:
+            db_user.telephone = telephone
+            db.commit()
+            db.refresh(db_user)
+    return db_user
+
+# --- SESSIONS ---
+def get_sessions(db: Session):
+    return db.query(models.Session).order_by(models.Session.id.asc()).all()
+
+def get_session_by_id(db: Session, session_id: int):
+    return db.query(models.Session).filter(models.Session.id == session_id).first()
+
+def create_session(db: Session, session: schemas.SessionCreate):
+    db_session = models.Session(
+        atelier=session.atelier,
+        date=session.date,
+        capacity=session.capacity
+    )
+    db.add(db_session)
+    db.commit()
+    db.refresh(db_session)
+    return db_session
+
+# --- REGISTRATIONS ---
 def get_registrations(db: Session):
-    return db.query(models.UserRegistration).order_by(models.UserRegistration.id.desc()).all()
+    return db.query(models.Registration).order_by(models.Registration.id.asc()).all()
+
+def get_registrations_by_session(db: Session, session_id: int):
+    return db.query(models.Registration).filter(models.Registration.session_id == session_id).order_by(models.Registration.id.asc()).all()
 
 def create_registration(db: Session, registration: schemas.RegistrationCreate):
-    db_item = models.UserRegistration(
-        nom=registration.nom,
-        prenom=registration.prenom,
-        email=registration.email,
-        telephone=registration.telephone,
-        atelier_date=registration.atelier_date
+    db_item = models.Registration(
+        user_id=registration.user_id,
+        session_id=registration.session_id
     )
     db.add(db_item)
     db.commit()
     db.refresh(db_item)
     return db_item
 
+def register_user_to_session(db: Session, data: schemas.UserRegistrationCreate):
+    user = get_or_create_user(db, nom=data.nom, prenom=data.prenom, email=data.email, telephone=data.telephone)
+    
+    # Vérifier si déjà inscrit à cette session
+    existing = db.query(models.Registration).filter(
+        models.Registration.user_id == user.id,
+        models.Registration.session_id == data.session_id
+    ).first()
+    
+    if existing:
+        return existing
+        
+    db_reg = models.Registration(
+        user_id=user.id,
+        session_id=data.session_id
+    )
+    db.add(db_reg)
+    db.commit()
+    db.refresh(db_reg)
+    return db_reg
+
 def delete_registration(db: Session, registration_id: int):
-    db_item = db.query(models.UserRegistration).filter(models.UserRegistration.id == registration_id).first()
+    db_item = db.query(models.Registration).filter(models.Registration.id == registration_id).first()
     if db_item:
         db.delete(db_item)
         db.commit()

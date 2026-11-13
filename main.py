@@ -5,27 +5,62 @@ from typing import List
 import models
 import schemas
 import crud
-from database import engine, get_db
+from database import engine, get_db, SessionLocal
 import flet_fastapi
 from gui import flet_main
 
 # Création des tables dans la base SQLite au démarrage
 models.Base.metadata.create_all(bind=engine)
 
+# Initialisation des sessions par défaut si la table est vide
+def init_default_sessions():
+    db = SessionLocal()
+    try:
+        if not crud.get_sessions(db):
+            default_sessions = [
+                schemas.SessionCreate(atelier="Pose courte", capacity=12),
+                schemas.SessionCreate(atelier="Pose longue", capacity=10),
+                schemas.SessionCreate(atelier="Portrait", capacity=8),
+            ]
+            for s in default_sessions:
+                crud.create_session(db, s)
+    finally:
+        db.close()
+
+init_default_sessions()
+
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
-    description="API REST avec interface web Flet intégrée pour enregistrer et consulter les inscriptions.",
-    version="1.0.0"
+    description="API REST avec 3 tables (users, sessions, registrations) et interface web Flet intégrée.",
+    version="0.2.0"
 )
 
-# Endpoints REST API
+# --- USERS ENDPOINTS ---
+@app.get("/api/users", response_model=List[schemas.UserResponse], tags=["Users"])
+def read_users(db: Session = Depends(get_db)):
+    return crud.get_users(db)
+
+@app.post("/api/users", response_model=schemas.UserResponse, tags=["Users"])
+def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
+    return crud.create_user(db, user)
+
+# --- SESSIONS ENDPOINTS ---
+@app.get("/api/sessions", response_model=List[schemas.SessionResponse], tags=["Sessions"])
+def read_sessions(db: Session = Depends(get_db)):
+    return crud.get_sessions(db)
+
+@app.post("/api/sessions", response_model=schemas.SessionResponse, tags=["Sessions"])
+def create_session(session: schemas.SessionCreate, db: Session = Depends(get_db)):
+    return crud.create_session(db, session)
+
+# --- REGISTRATIONS ENDPOINTS ---
 @app.get("/api/registrations", response_model=List[schemas.RegistrationResponse], tags=["Registrations"])
 def read_registrations(db: Session = Depends(get_db)):
     return crud.get_registrations(db)
 
 @app.post("/api/registrations", response_model=schemas.RegistrationResponse, tags=["Registrations"])
-def create_registration(registration: schemas.RegistrationCreate, db: Session = Depends(get_db)):
-    return crud.create_registration(db, registration)
+def create_registration(data: schemas.UserRegistrationCreate, db: Session = Depends(get_db)):
+    return crud.register_user_to_session(db, data)
 
 @app.delete("/api/registrations/{registration_id}", tags=["Registrations"])
 def delete_registration(registration_id: int, db: Session = Depends(get_db)):

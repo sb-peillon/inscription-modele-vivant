@@ -1,14 +1,40 @@
-from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base
 
-class UserRegistration(Base):
-    __tablename__ = "registrations"
+class User(Base):
+    __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
     nom = Column(String, nullable=False)
     prenom = Column(String, nullable=False)
     email = Column(String, nullable=False, index=True)
     telephone = Column(String, nullable=True)
-    atelier_date = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    registrations = relationship("Registration", back_populates="user", cascade="all, delete-orphan")
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    atelier = Column(String, nullable=False)  # pose courte, pose longue, portrait
+    date = Column(DateTime, nullable=True)     # date de la séance
+    capacity = Column(Integer, nullable=False, default=10) # nombre max de participants avant liste d'attente
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    registrations = relationship("Registration", back_populates="session", cascade="all, delete-orphan")
+
+
+class Registration(Base):
+    __tablename__ = "registrations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User", back_populates="registrations")
+    session = relationship("Session", back_populates="registrations")
