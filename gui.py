@@ -1,8 +1,29 @@
 import os
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 import flet as ft
 from database import SessionLocal
 import crud
 import schemas
+
+def format_local_datetime(dt: datetime) -> str:
+    """
+    Convertit un datetime UTC (stocké en base SQL) en heure locale
+    en tenant compte du fuseau horaire et de l'alternance heure d'hiver / heure d'été (CET/CEST),
+    puis le formate sous la forme 'JJ/MM HH:MM'.
+    """
+    if not dt:
+        return "-"
+    # Si le datetime est naïf (cas de SQLite / datetime.utcnow), on l'associe au fuseau UTC
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    try:
+        tz_name = os.getenv("APP_TIMEZONE") or os.getenv("TIMEZONE") or "Europe/Paris"
+        tz = ZoneInfo(tz_name)
+        dt_local = dt.astimezone(tz)
+    except Exception:
+        dt_local = dt.astimezone()  # Fallback sur le fuseau horaire local du système
+    return dt_local.strftime("%d/%m %H:%M")
 
 def mask_telephone(tel: str) -> str:
     """Masque tous les chiffres d'un numéro de téléphone par des astérisques, sauf les 2 derniers."""
@@ -43,6 +64,7 @@ async def flet_main(page: ft.Page):
     
     dd_session = ft.Dropdown(
         label="Session d'atelier *",
+        hint_text="Sélectionnez un atelier...",
         width=350,
         options=[]
     )
@@ -140,8 +162,8 @@ async def flet_main(page: ft.Page):
             # Update dropdown options if needed
             dd_options = [ft.dropdown.Option(key=str(s.id), text=f"{s.atelier} (Capacité : {s.capacity} places)") for s in sessions]
             dd_session.options = dd_options
-            if sessions and (not dd_session.value or not any(opt.key == dd_session.value for opt in dd_options)):
-                dd_session.value = str(sessions[0].id)
+            if dd_session.value and not any(opt.key == dd_session.value for opt in dd_options):
+                dd_session.value = None
 
             # Rebuild tabs if session list changed
             existing_tabs_keys = list(main_tables.keys())
@@ -213,12 +235,13 @@ async def flet_main(page: ft.Page):
                             db_del.close()
                         await load_data()
                         await page.update_async()
+                        await page.pubsub.send_others_async("refresh")
                     return delete_click
 
                 # 1. Remplissage des inscrits confirmés (email et téléphone affichés en mode admin uniquement)
                 for idx, reg in enumerate(main_regs, start=1):
                     user = reg.user
-                    date_str = reg.created_at.strftime("%d/%m %H:%M") if reg.created_at else "-"
+                    date_str = format_local_datetime(reg.created_at)
                     cells = [
                         ft.DataCell(ft.Text(f"#{idx}")),
                         ft.DataCell(ft.Text(user.nom if user else "-")),
@@ -245,7 +268,7 @@ async def flet_main(page: ft.Page):
                 # 2. Remplissage de la liste d'attente (email et téléphone affichés en mode admin uniquement)
                 for idx, reg in enumerate(wait_regs, start=1):
                     user = reg.user
-                    date_str = reg.created_at.strftime("%d/%m %H:%M") if reg.created_at else "-"
+                    date_str = format_local_datetime(reg.created_at)
                     cells = [
                         ft.DataCell(ft.Text(f"Attente #{idx}", color=ft.colors.ORANGE_800, weight=ft.FontWeight.BOLD)),
                         ft.DataCell(ft.Text(user.nom if user else "-")),
@@ -282,8 +305,14 @@ async def flet_main(page: ft.Page):
             db.close()
 
     async def submit_click(e):
-        if not txt_email.value or not txt_prenom.value or not txt_nom.value or not dd_session.value:
+        if not txt_email.value or not txt_prenom.value or not txt_nom.value:
             status_text.value = "Veuillez remplir tous les champs obligatoires (*)."
+            status_text.color = ft.colors.RED
+            await page.update_async()
+            return
+
+        if not dd_session.value:
+            status_text.value = "Veuillez sélectionner une session d'atelier (*)."
             status_text.color = ft.colors.RED
             await page.update_async()
             return
@@ -347,6 +376,7 @@ async def flet_main(page: ft.Page):
             txt_prenom.value = ""
             txt_nom.value = ""
             txt_tel.value = ""
+            dd_session.value = None
             real_telephone[0] = None
         except Exception as ex:
             status_text.value = f"Erreur lors de l'inscription : {ex}"
@@ -356,6 +386,7 @@ async def flet_main(page: ft.Page):
 
         await load_data()
         await page.update_async()
+        await page.pubsub.send_others_async("refresh")
 
     btn_submit = ft.ElevatedButton(
         text="S'inscrire",
@@ -467,3 +498,11 @@ async def flet_main(page: ft.Page):
             tables_section,
         ], spacing=15)
     )
+
+    # Synchronisation temps réel multi-clients
+    async def on_broadcast(message):
+        if message == "refresh":
+            await load_data()
+            await page.update_async()
+
+    await page.pubsub.subscribe_async(on_broadcast)

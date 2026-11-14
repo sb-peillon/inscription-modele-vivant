@@ -69,3 +69,13 @@ CREATE TABLE registrations (
 	PRIMARY KEY (id)
 );
 ```
+
+# Outstanding Work
+1. Session Date and Scheduling Display:
+	* The sessions.date column in models.Session is not currently shown in the session dropdown options or tabulated headers.
+
+2. REST API Endpoint Parity for Duplicate Detection:
+	* While `gui.py` blocks duplicate submissions, /api/registrations in `main.py` should be updated to return an HTTP 400 Bad Request if crud.is_user_registered_to_session finds an existing record.
+
+3. Session Capacity and Admin Workshop Configuration:
+	* Adding or editing sessions and altering capacities currently requires database-level interaction or direct REST API calls; no GUI interface exists for creating new sessions.
