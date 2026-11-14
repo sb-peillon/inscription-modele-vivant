@@ -2,6 +2,18 @@
 
 Toutes les modifications notables du projet sont documentées dans ce fichier.
 
+## v0.2.2 - 2026-11-14
+
+### Added
+* Administrator mode (password read from email cell)
+* email, phone and delete bouton available in admin mode
+
+### Fixed
+* Display for Android mobile
+* Duplicated registration
+
+---
+
 ## v0.2.1 - 2026-11-13
 
 ### Added

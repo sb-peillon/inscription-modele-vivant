@@ -30,6 +30,7 @@ pip install -r requirements.txt
 ## start server
 ```bash
 .venv/bin/uvicorn main:app --reload --port 8000
+.venv/bin/uvicorn main:app --reload --port 8000 --host 192.168.10.89
 ```
 
 ## connect Web browser

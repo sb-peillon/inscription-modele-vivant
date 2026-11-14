@@ -84,6 +84,15 @@ def create_registration(db: Session, registration: schemas.RegistrationCreate):
     db.refresh(db_item)
     return db_item
 
+def is_user_registered_to_session(db: Session, email: str, session_id: int):
+    user = get_user_by_email(db, email)
+    if not user:
+        return None
+    return db.query(models.Registration).filter(
+        models.Registration.user_id == user.id,
+        models.Registration.session_id == session_id
+    ).first()
+
 def register_user_to_session(db: Session, data: schemas.UserRegistrationCreate):
     user = get_or_create_user(db, nom=data.nom, prenom=data.prenom, email=data.email, telephone=data.telephone)
     
