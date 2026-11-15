@@ -6,6 +6,8 @@ from database import SessionLocal
 import crud
 import schemas
 
+NEW_SESSION_KEY = "<Nouvelle>"
+
 def format_local_datetime(dt: datetime) -> str:
     """
     Convertit un datetime UTC (stocké en base SQL) en heure locale
@@ -34,6 +36,26 @@ def mask_telephone(tel: str) -> str:
         return tel
     last_two_indices = set(digits_indices[-2:])
     return "".join(c if (not c.isdigit() or i in last_two_indices) else "*" for i, c in enumerate(tel))
+
+def is_session_not_past(s) -> bool:
+    """
+    Vérifie si une session n'est pas encore passée par rapport à la date du jour à minuit (fuseau local).
+    Une session sans date définie est conservée.
+    """
+    if not s.date:
+        return True
+    try:
+        tz_name = os.getenv("APP_TIMEZONE") or os.getenv("TIMEZONE") or "Europe/Paris"
+        tz = ZoneInfo(tz_name)
+        today = datetime.now(tz).date()
+        if s.date.tzinfo is not None:
+            sess_date = s.date.astimezone(tz).date()
+        else:
+            sess_date = s.date.date()
+    except Exception:
+        today = datetime.now().date()
+        sess_date = s.date.date()
+    return sess_date >= today
 
 async def flet_main(page: ft.Page):
     page.title = "Atelier Blanc - Modèle vivant"
@@ -66,7 +88,9 @@ async def flet_main(page: ft.Page):
         label="Session d'atelier *",
         hint_text="Sélectionnez un atelier...",
         width=350,
-        options=[]
+        options=[],
+        filled=True,
+        bgcolor=ft.colors.GREY_100,
     )
 
     # Message feedback
@@ -157,13 +181,50 @@ async def flet_main(page: ft.Page):
     async def load_data():
         db = SessionLocal()
         try:
-            sessions = crud.get_sessions(db)
+            all_sessions = crud.get_sessions(db)
+            sessions = [s for s in all_sessions if is_session_not_past(s)]
             
             # Update dropdown options if needed
-            dd_options = [ft.dropdown.Option(key=str(s.id), text=f"{s.atelier} (Capacité : {s.capacity} places)") for s in sessions]
+            dd_options = []
+            for s in sessions:
+                date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
+                dd_options.append(
+                    ft.dropdown.Option(
+                        key=str(s.id),
+                        text=f"{s.atelier}{date_lbl}  ({s.capacity} places)"
+                    )
+                )
             dd_session.options = dd_options
             if dd_session.value and not any(opt.key == dd_session.value for opt in dd_options):
                 dd_session.value = None
+
+            # Update admin sessions dropdown (de la plus récente à la plus ancienne, avec '<Nouvelle>' en tête)
+            def session_recency_key(s):
+                d = s.date if s.date else (s.created_at or datetime.min)
+                if d.tzinfo:
+                    d = d.replace(tzinfo=None)
+                return (d, s.id)
+
+            sorted_sessions = sorted(sessions, key=session_recency_key, reverse=True)
+            admin_opts = [ft.dropdown.Option(key=NEW_SESSION_KEY, text=NEW_SESSION_KEY)]
+            for s in sorted_sessions:
+                date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
+                admin_opts.append(ft.dropdown.Option(key=str(s.id), text=f"{s.atelier}{date_lbl}"))
+            dd_admin_sessions.options = admin_opts
+
+            if dd_admin_sessions.value and not any(opt.key == dd_admin_sessions.value for opt in admin_opts):
+                dd_admin_sessions.value = NEW_SESSION_KEY
+                txt_admin_atelier.value = ""
+                txt_admin_date.value = ""
+                txt_admin_capacity.value = "10"
+                btn_admin_delete.disabled = True
+            elif dd_admin_sessions.value and dd_admin_sessions.value != NEW_SESSION_KEY:
+                curr_sess = next((s for s in sessions if str(s.id) == dd_admin_sessions.value), None)
+                if curr_sess:
+                    txt_admin_atelier.value = curr_sess.atelier or ""
+                    txt_admin_date.value = curr_sess.date.strftime("%d/%m/%Y") if curr_sess.date else ""
+                    txt_admin_capacity.value = str(curr_sess.capacity) if curr_sess.capacity else "10"
+                    btn_admin_delete.disabled = False
 
             # Rebuild tabs if session list changed
             existing_tabs_keys = list(main_tables.keys())
@@ -203,9 +264,12 @@ async def flet_main(page: ft.Page):
                         padding=10
                     )
 
+                    tab_text = f"{sess.atelier}"
+                    if sess.date:
+                        tab_text += f"\n{sess.date.strftime('%d/%m/%Y')}"
                     tabs_control.tabs.append(
                         ft.Tab(
-                            text=f"{sess.atelier}",
+                            text=tab_text,
                             content=tab_content
                         )
                     )
@@ -295,10 +359,12 @@ async def flet_main(page: ft.Page):
                 # Rendre visible ou cacher la section liste d'attente
                 wait_containers[sess.id].visible = len(wait_regs) > 0
 
-                # Titre de l'onglet avec résumé
+                # Titre de l'onglet avec résumé et date sous le nom
+                date_line = f"\n{sess.date.strftime('%d/%m/%Y')}" if sess.date else ""
                 tab_label = f"{sess.atelier} ({len(main_regs)}/{capacity})"
                 if wait_regs:
                     tab_label += f" [+ {len(wait_regs)} en attente]"
+                tab_label += date_line
                 tabs_control.tabs[i].text = tab_label
 
         finally:
@@ -404,6 +470,277 @@ async def flet_main(page: ft.Page):
         style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
     )
 
+    # --- ADMIN SESSION FORM CONTROLS ---
+    dd_admin_sessions = ft.Dropdown(
+        label="Sélection de la session",
+        hint_text=f"Sélectionnez une session ou '{NEW_SESSION_KEY}'...",
+        width=350,
+        value=NEW_SESSION_KEY,
+        options=[]
+    )
+    txt_admin_atelier = ft.TextField(
+        label="Nom de l'atelier *",
+        hint_text="Ex: Pose courte, Pose longue, Portrait...",
+        width=350
+    )
+    txt_admin_capacity = ft.TextField(
+        label="Capacité max de l'atelier *",
+        value="10",
+        width=350,
+        keyboard_type=ft.KeyboardType.NUMBER
+    )
+
+    # DatePicker pour la saisie de date dans le formulaire admin
+    async def on_date_picked(e):
+        if date_picker.value:
+            txt_admin_date.value = date_picker.value.strftime("%d/%m/%Y")
+            await page.update_async()
+
+    date_picker = ft.DatePicker(
+        on_change=on_date_picked,
+        first_date=datetime(2020, 1, 1),
+        last_date=datetime(2035, 12, 31),
+        confirm_text="Valider",
+        cancel_text="Annuler",
+        help_text="Sélectionner la date de l'atelier"
+    )
+    page.overlay.append(date_picker)
+
+    async def open_calendar(e):
+        if txt_admin_date.value:
+            try:
+                dt = datetime.strptime(txt_admin_date.value.strip(), "%d/%m/%Y")
+                date_picker.value = dt
+            except ValueError:
+                pass
+        await date_picker.pick_date_async()
+
+    txt_admin_date = ft.TextField(
+        label="Date de l'atelier",
+        hint_text="JJ/MM/AAAA",
+        width=350,
+        suffix=ft.IconButton(
+            icon=ft.icons.CALENDAR_MONTH,
+            tooltip="Ouvrir le calendrier",
+            on_click=open_calendar
+        )
+    )
+
+    async def on_admin_session_changed(e):
+        val = dd_admin_sessions.value
+        if not val or val == NEW_SESSION_KEY:
+            txt_admin_atelier.value = ""
+            txt_admin_date.value = ""
+            txt_admin_capacity.value = "10"
+            btn_admin_delete.disabled = True
+        else:
+            db = SessionLocal()
+            try:
+                sess = crud.get_session_by_id(db, int(val))
+                if sess:
+                    txt_admin_atelier.value = sess.atelier or ""
+                    txt_admin_date.value = sess.date.strftime("%d/%m/%Y") if sess.date else ""
+                    txt_admin_capacity.value = str(sess.capacity) if sess.capacity else "10"
+                    btn_admin_delete.disabled = False
+            except ValueError:
+                txt_admin_atelier.value = ""
+                txt_admin_date.value = ""
+                txt_admin_capacity.value = "10"
+                btn_admin_delete.disabled = True
+            finally:
+                db.close()
+        await page.update_async()
+
+    dd_admin_sessions.on_change = on_admin_session_changed
+
+    # Dialogue de confirmation pour la suppression de session
+    dlg_confirm_content = ft.Text("", size=14)
+
+    async def cancel_delete(e):
+        dlg_confirm_delete.open = False
+        await page.update_async()
+
+    async def confirm_delete_session(e):
+        dlg_confirm_delete.open = False
+        if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
+            await page.update_async()
+            return
+        session_id = int(dd_admin_sessions.value)
+        db = SessionLocal()
+        try:
+            sess = crud.get_session_by_id(db, session_id)
+            sess_name = sess.atelier if sess else f"#{session_id}"
+            crud.delete_session(db, session_id)
+            status_text.value = f"Session '{sess_name}' et toutes ses inscriptions supprimées définitivement."
+            status_text.color = ft.colors.ORANGE_800
+
+            dd_admin_sessions.value = NEW_SESSION_KEY
+            txt_admin_atelier.value = ""
+            txt_admin_date.value = ""
+            txt_admin_capacity.value = "10"
+            btn_admin_delete.disabled = True
+        except Exception as ex:
+            status_text.value = f"Erreur lors de la suppression : {ex}"
+            status_text.color = ft.colors.RED
+        finally:
+            db.close()
+
+        await load_data()
+        await page.update_async()
+        await page.pubsub.send_others_async("refresh")
+
+    dlg_confirm_delete = ft.AlertDialog(
+        modal=True,
+        title=ft.Row([
+            ft.Icon(ft.icons.WARNING_AMBER_ROUNDED, color=ft.colors.RED_700, size=28),
+            ft.Text("Supprimer la session", weight=ft.FontWeight.BOLD),
+        ], spacing=10),
+        content=dlg_confirm_content,
+        actions=[
+            ft.TextButton("Annuler", on_click=cancel_delete),
+            ft.ElevatedButton(
+                "Supprimer définitivement",
+                color=ft.colors.WHITE,
+                bgcolor=ft.colors.RED_700,
+                on_click=confirm_delete_session,
+            ),
+        ],
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
+
+    async def admin_save_click(e):
+        atelier_val = (txt_admin_atelier.value or "").strip()
+        if not atelier_val:
+            status_text.value = "Veuillez renseigner le nom de l'atelier (*)."
+            status_text.color = ft.colors.RED
+            await page.update_async()
+            return
+
+        cap_str = (txt_admin_capacity.value or "").strip()
+        try:
+            capacity_val = int(cap_str)
+            if capacity_val <= 0:
+                raise ValueError()
+        except ValueError:
+            status_text.value = "La capacité max doit être un nombre entier positif supérieur à 0."
+            status_text.color = ft.colors.RED
+            await page.update_async()
+            return
+
+        date_val = None
+        date_str = (txt_admin_date.value or "").strip()
+        if date_str:
+            try:
+                date_val = datetime.strptime(date_str, "%d/%m/%Y")
+            except ValueError:
+                status_text.value = "Format de date invalide. Utilisez le calendrier ou le format JJ/MM/AAAA."
+                status_text.color = ft.colors.RED
+                await page.update_async()
+                return
+
+        db = SessionLocal()
+        try:
+            if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
+                # Création d'une nouvelle session
+                new_sess = crud.create_session(
+                    db,
+                    schemas.SessionCreate(
+                        atelier=atelier_val,
+                        date=date_val,
+                        capacity=capacity_val
+                    )
+                )
+                status_text.value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
+                status_text.color = ft.colors.GREEN_700
+                txt_admin_atelier.value = ""
+                txt_admin_date.value = ""
+                txt_admin_capacity.value = "10"
+                dd_admin_sessions.value = NEW_SESSION_KEY
+                btn_admin_delete.disabled = True
+            else:
+                # Mise à jour d'une session existante
+                session_id = int(dd_admin_sessions.value)
+                updated = crud.update_session(
+                    db,
+                    session_id=session_id,
+                    atelier=atelier_val,
+                    date=date_val,
+                    capacity=capacity_val
+                )
+                if updated:
+                    status_text.value = f"Session '{atelier_val}' mise à jour avec succès !"
+                    status_text.color = ft.colors.GREEN_700
+                else:
+                    status_text.value = "Session introuvable pour la mise à jour."
+                    status_text.color = ft.colors.RED
+        except Exception as ex:
+            status_text.value = f"Erreur : {ex}"
+            status_text.color = ft.colors.RED
+        finally:
+            db.close()
+
+        await load_data()
+        await page.update_async()
+        await page.pubsub.send_others_async("refresh")
+
+    async def admin_delete_click(e):
+        if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
+            status_text.value = "Veuillez sélectionner une session existante à supprimer."
+            status_text.color = ft.colors.RED
+            await page.update_async()
+            return
+
+        session_id = int(dd_admin_sessions.value)
+        db = SessionLocal()
+        try:
+            sess = crud.get_session_by_id(db, session_id)
+            if not sess:
+                status_text.value = "Session introuvable."
+                status_text.color = ft.colors.RED
+                await page.update_async()
+                return
+
+            regs = crud.get_registrations_by_session(db, session_id)
+            nb_regs = len(regs)
+
+            dlg_confirm_content.value = (
+                f"Attention : la suppression de la session '{sess.atelier}' "
+                f"effacera aussi définitivement la liste des personnes inscrites ({nb_regs} inscrit(s)).\n\n"
+                f"Êtes-vous sûr de vouloir supprimer définitivement cette session ?"
+            )
+            page.dialog = dlg_confirm_delete
+            dlg_confirm_delete.open = True
+            await page.update_async()
+        finally:
+            db.close()
+
+    btn_admin_save = ft.ElevatedButton(
+        text="Mettre à jour",
+        icon=ft.icons.SAVE,
+        color=ft.colors.WHITE,
+        bgcolor=ft.colors.BLUE_800,
+        height=45,
+        on_click=admin_save_click,
+    )
+
+    btn_admin_delete = ft.ElevatedButton(
+        text="Supprimer",
+        icon=ft.icons.DELETE_FOREVER,
+        color=ft.colors.WHITE,
+        bgcolor=ft.colors.RED_700,
+        height=45,
+        on_click=admin_delete_click,
+        disabled=True,
+    )
+
+    admin_link_exit = ft.Text(
+        "admin (actif)",
+        size=12,
+        color=ft.colors.BLUE_900,
+        weight=ft.FontWeight.BOLD,
+        style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
+    )
+
     async def toggle_admin(e):
         if not is_admin[0]:
             entered_pwd = (txt_email.value or "").strip()
@@ -417,12 +754,18 @@ async def flet_main(page: ft.Page):
             if entered_pwd and entered_pwd in valid_passwords:
                 is_admin[0] = True
                 txt_email.value = ""
-                admin_link.value = "admin (actif)"
-                admin_link.color = ft.colors.BLUE_900
-                admin_link.weight = ft.FontWeight.BOLD
-                admin_link.style = ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE)
                 status_text.value = "Mode administrateur activé."
                 status_text.color = ft.colors.BLUE_800
+
+                registration_form.visible = False
+                admin_form.visible = True
+
+                dd_admin_sessions.value = NEW_SESSION_KEY
+                txt_admin_atelier.value = ""
+                txt_admin_date.value = ""
+                txt_admin_capacity.value = "10"
+                btn_admin_delete.disabled = True
+
                 # Forcer la reconstruction des colonnes et tables
                 main_tables.clear()
                 wait_tables.clear()
@@ -430,17 +773,17 @@ async def flet_main(page: ft.Page):
                 await load_data()
                 await page.update_async()
             else:
-                status_text.value = "Mot de passe administrateur incorrect."
+                status_text.value = "Mot de passe administrateur incorrect (email)."
                 status_text.color = ft.colors.RED
                 await page.update_async()
         else:
             is_admin[0] = False
-            admin_link.value = "admin"
-            admin_link.color = ft.colors.GREY_600
-            admin_link.weight = ft.FontWeight.NORMAL
-            admin_link.style = ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE)
             status_text.value = "Mode administrateur désactivé."
             status_text.color = ft.colors.GREY_700
+
+            registration_form.visible = True
+            admin_form.visible = False
+
             # Forcer la reconstruction des colonnes et tables
             main_tables.clear()
             wait_tables.clear()
@@ -454,11 +797,51 @@ async def flet_main(page: ft.Page):
         on_click=toggle_admin,
     )
 
+    btn_admin_exit = ft.TextButton(
+        content=admin_link_exit,
+        tooltip="Cliquer pour quitter le mode administrateur",
+        on_click=toggle_admin,
+    )
+
     actions_row = ft.Row(
         controls=[btn_submit, btn_admin],
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         spacing=10,
     )
+
+    admin_actions_row = ft.Row(
+        controls=[btn_admin_save, btn_admin_delete, btn_admin_exit],
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=10,
+    )
+
+    # Formulaire d'inscription : Email -> Prénom -> Nom -> Téléphone -> Session (mode normal)
+    registration_form = ft.Column([
+        ft.Text("Formulaire d'inscription", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+        txt_email,
+        txt_prenom,
+        txt_nom,
+        txt_tel,
+        dd_session,
+        actions_row,
+    ], spacing=12, visible=True)
+
+    # Formulaire de gestion des sessions (mode administrateur seulement)
+    admin_form = ft.Column([
+        ft.Text("Gestion des sessions", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+        dd_admin_sessions,
+        txt_admin_atelier,
+        txt_admin_date,
+        txt_admin_capacity,
+        admin_actions_row,
+    ], spacing=12, visible=False)
+
+    # Section formulaire contenant le formulaire actif et le texte de statut
+    form_section = ft.Column([
+        registration_form,
+        admin_form,
+        status_text,
+    ], spacing=8)
 
     await load_data()
 
@@ -470,18 +853,6 @@ async def flet_main(page: ft.Page):
         ], alignment=ft.MainAxisAlignment.START, spacing=12),
         ft.Text("Modèle vivant", theme_style=ft.TextThemeStyle.TITLE_LARGE, italic=True, color=ft.colors.GREY_800),
     ], spacing=4)
-
-    # Formulaire d'inscription : Email -> Prénom -> Nom -> Téléphone -> Session
-    form_section = ft.Column([
-        ft.Text("Formulaire d'inscription", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
-        txt_email,
-        txt_prenom,
-        txt_nom,
-        txt_tel,
-        dd_session,
-        actions_row,
-        status_text,
-    ], spacing=12)
 
     # Liste des inscrits par atelier
     tables_section = ft.Column([

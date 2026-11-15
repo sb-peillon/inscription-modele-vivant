@@ -67,6 +67,27 @@ def create_session(db: Session, session: schemas.SessionCreate):
     db.refresh(db_session)
     return db_session
 
+def update_session(db: Session, session_id: int, atelier: str = None, date = None, capacity: int = None):
+    db_session = get_session_by_id(db, session_id)
+    if not db_session:
+        return None
+    if atelier is not None:
+        db_session.atelier = atelier
+    db_session.date = date
+    if capacity is not None:
+        db_session.capacity = capacity
+    db.commit()
+    db.refresh(db_session)
+    return db_session
+
+def delete_session(db: Session, session_id: int):
+    db_session = get_session_by_id(db, session_id)
+    if not db_session:
+        return False
+    db.delete(db_session)
+    db.commit()
+    return True
+
 # --- REGISTRATIONS ---
 def get_registrations(db: Session):
     return db.query(models.Registration).order_by(models.Registration.id.asc()).all()

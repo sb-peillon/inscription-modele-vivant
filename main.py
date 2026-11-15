@@ -78,6 +78,20 @@ def read_sessions(db: Session = Depends(get_db)):
 def create_session(session: schemas.SessionCreate, db: Session = Depends(get_db)):
     return crud.create_session(db, session)
 
+@app.put("/api/sessions/{session_id}", response_model=schemas.SessionResponse, tags=["Sessions"], dependencies=[Depends(verify_api_key)])
+def update_session(session_id: int, session: schemas.SessionUpdate, db: Session = Depends(get_db)):
+    updated = crud.update_session(db, session_id, atelier=session.atelier, date=session.date, capacity=session.capacity)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Session non trouvée")
+    return updated
+
+@app.delete("/api/sessions/{session_id}", tags=["Sessions"], dependencies=[Depends(verify_api_key)])
+def delete_session(session_id: int, db: Session = Depends(get_db)):
+    success = crud.delete_session(db, session_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Session non trouvée")
+    return {"message": "Session supprimée avec succès"}
+
 # --- REGISTRATIONS ENDPOINTS ---
 @app.get("/api/registrations", response_model=List[schemas.RegistrationResponse], tags=["Registrations"], dependencies=[Depends(verify_api_key)])
 def read_registrations(db: Session = Depends(get_db)):

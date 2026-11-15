@@ -29,6 +29,11 @@ class SessionBase(BaseModel):
 class SessionCreate(SessionBase):
     pass
 
+class SessionUpdate(BaseModel):
+    atelier: Optional[str] = None
+    date: Optional[datetime] = None
+    capacity: Optional[int] = None
+
 class SessionResponse(SessionBase):
     id: int
     created_at: datetime

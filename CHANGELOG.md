@@ -1,6 +1,17 @@
 # Journal des modifications (Changelog)
 
-Toutes les modifications notables du projet sont documentées dans ce fichier.
+Les modifications notables du projet sont documentées dans ce fichier.
+
+# v0.3.0 - 2026-11-15
+
+### Added
+* Mode administrateur : remplacement du formulaire d'inscription par un formulaire de gestion des sessions (création, modification, suppression)
+* Liste déroulante des sessions ordonnées de la plus récente à la plus ancienne avec item '<Nouvelle>' par défaut
+* Saisie de la date d'atelier avec sélecteur calendrier (DatePicker)
+* Boutons 'Ajouter/mettre à jour' et 'Supprimer' avec confirmation et avertissement d'effacement des inscrits
+* Seulement les sessions non passées sont listées (date du jour à minuit), mais conservées en base
+
+---
 
 # v0.2.3 - 2026-11-14
 
