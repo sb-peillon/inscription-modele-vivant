@@ -10,7 +10,7 @@ L'accès à la base SQLlite se fait par SQLAlchemy
 Tables SQL:
 * users (données personnelles des inscrits)
 * sessions (date, type de session d'atelier, et nombre max de candidats)
-* registrations (inscrition d'un user à une session)
+* registrations (inscription d'un user à une session)
 
 Les utilisateurs sont identifiés par leur email, ce qui permet de préremplir automatiquement le formulaire pour un utilisateur déjà connu. L'interface est mise à jour en temps réel pour tous les utilisateurs connectés.  
 L'interface affiche les sessions à venir uniquement, mais les infos des sessions passées sont conservées en base de données.
@@ -61,14 +61,22 @@ If either admin password is defined, API_KEY can also be used as admin password 
 # For dev:
 .venv/bin/uvicorn main:app --reload --port 8000
 # For runtime:
-.venv/bin/uvicorn main:app --port 8000 --host 192.168.10.89
+.venv/bin/uvicorn main:app --port 8000 --host 0.0.0.0
 ```
 
 ## Connect Web browser
 Interface Web Flet (GUI) : <http://127.0.0.1:8000/>  
 Documentation OpenAPI (Swagger) : <http://127.0.0.1:8000/docs>  
-Json format: <http://192.168.10.89:8000/openapi.json>  
+Json format: <http://127.0.0.1:8000/openapi.json>  
 
+## Deployment with Docker
+Ne surtout pas copier le fichier .env dasn l'image Docker, ni dans Git
+```bash
+docker run -d -p 8000:8000 --env-file .env <nom_de_votre_image>
+```
+
+Pour un hébergeur PaaS (Render, Railway, Hugging Face) :  
+N'incluez pas le fichier .env. Allez simplement dans l'interface web de l'hébergeur, dans l'onglet "Environment Variables" (ou "Secrets"), et saisissez vos clés/valeurs une par une. L'hébergeur les injectera directement dans votre conteneur de manière sécurisée.
 
 ## Database
 
