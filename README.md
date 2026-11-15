@@ -48,10 +48,10 @@ pip install -r requirements.txt
 
 ## Configuration
 
-Environment variables, in file `.env`at root project location
+Environment variables (w/o quotes), in file `.env` at root project location
 ```bash
-API_KEY="my-secret-api-key"
-ADMIN_PASSWORD="my-admin-passwd"
+API_KEY=my-secret-api-key
+ADMIN_PASSWORD=my-admin-passwd
 # APP_TIMEZONE=
 ```
 If either admin password is defined, API_KEY can also be used as admin password (to never disclose)
@@ -70,9 +70,29 @@ Documentation OpenAPI (Swagger) : <http://127.0.0.1:8000/docs>
 Json format: <http://127.0.0.1:8000/openapi.json>  
 
 ## Deployment with Docker
-Ne surtout pas copier le fichier .env dasn l'image Docker, ni dans Git
+**Security reasons**
+* Ne surtout pas copier le fichier .env dans l'image Docker, ni dans Git  
+* Ne pas lancer Docker avec `sudo`, ni utiliser le port 80 dans Docker  
 ```bash
-docker run -d -p 8000:8000 --env-file .env <nom_de_votre_image>
+# Build image
+docker build -t <nom_de_votre_image> .
+# Run container
+docker run -d \
+  --name serveur-fastapi \
+  -p 8000:8000 \
+  --restart unless-stopped \
+  --env-file .env \
+  <nom_de_votre_image>
+# See logs with timestamps
+docker logs -f -t serveur-fastapi
+# Stop container
+docker stop serveur-fastapi
+# Restart container
+docker start serveur-fastapi
+# Delete container
+docker rm -f serveur-fastapi
+# Delete inactive images & containers
+docker system prune -a
 ```
 
 Pour un hébergeur PaaS (Render, Railway, Hugging Face) :  
