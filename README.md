@@ -1,8 +1,8 @@
 # Serveur d'Inscription Modèle Vivant
 
 Serveur Web d'inscription aux ateliers modèle vivant, avec gestion de file d'attente.  
-La GUI peut être avec FastAPI et Flet (ASGI). Sinon Flask (WSGI). Django's too heavy for that  
-Pour des raisons de souplesse et d'interactivité, FastAPI/Flet a été retenu.
+La GUI peut être avec FastAPI et Flet/Flutter (ASGI). Sinon Flask (WSGI). Django's too heavy for that.  
+Pour des raisons de souplesse et d'interactivité, FastAPI/Flet a été retenu.  
 L'accès à la base SQLlite se fait par SQLAlchemy  
 
 ## Features
@@ -15,26 +15,33 @@ Tables SQL:
 Les utilisateurs sont identifiés par leur email, ce qui permet de préremplir automatiquement le formulaire pour un utilisateur déjà connu. L'interface est mise à jour en temps réel pour tous les utilisateurs connectés.  
 L'interface affiche les sessions à venir uniquement, mais les infos des sessions passées sont conservées en base de données.
 
-Le mode administrateur permet de lire les infos personnelles des utilisateurs (autrement cachées), de supprimer des utilisateurs qui se désistent afin de gérer la liste d'attente, et gérer ou modifier des sessions d'atelier.  
+Le mode administrateur permet de lire les infos personnelles des utilisateurs (autrement cachées), de supprimer des utilisateurs qui se désistent afin de gérer la liste d'attente, et gérer ou modifier des sessions d'atelier.
+
+L'interface est dynamique et reflête toute modication extérieure en temps-réel.
+
+<img src="data/app_modele_vivant_1.png" alt="Mode Utilisateur" width="400">  <img src="data/app_modele_vivant_2.png" alt="Mode Admin" width="500">
 
 ## Author
 
 * **Stephane Peillon** - [@votre_github](https://github.com)
 
 
-## Extension Continue pour accès IA
+## Coding environment
+Le projet a étét réalisé avec l'IDE VSCodium et pyhton 3.13
+
+### Continue extension for AI access
 Ouvrir le ficheir `config.yaml` avec l'engrenage de la fenêtre Continue  
 Obtenir une clé API <https://aistudio.google.com>  
 ou <https://openrouter.ai/activity>
 
 
-## Create environnement
+## Create environment
 ```
 python -m venv .venv
 source .venv/bin/activate
 ```
 
-**Installation des dépendances :**
+**Installation des dépendances :**  
 ```bash
 pip install -r requirements.txt
 ```
@@ -45,18 +52,22 @@ Environment variables, in file `.env`at root project location
 ```bash
 API_KEY="my-secret-api-key"
 ADMIN_PASSWORD="my-admin-passwd"
+# APP_TIMEZONE=
 ```
 If either admin password is defined, API_KEY can also be used as admin password (to never disclose)
 
 ## Start server
 ```bash
+# For dev:
 .venv/bin/uvicorn main:app --reload --port 8000
-.venv/bin/uvicorn main:app --reload --port 8000 --host 192.168.10.89
+# For runtime:
+.venv/bin/uvicorn main:app --port 8000 --host 192.168.10.89
 ```
 
 ## Connect Web browser
 Interface Web Flet (GUI) : <http://127.0.0.1:8000/>  
-Documentation OpenAPI (Swagger) : <http://127.0.0.1:8000/docs>
+Documentation OpenAPI (Swagger) : <http://127.0.0.1:8000/docs>  
+Json format: <http://192.168.10.89:8000/openapi.json>  
 
 
 ## Database
@@ -67,7 +78,7 @@ CREATE TABLE users (
 	id INTEGER NOT NULL, 
 	nom VARCHAR NOT NULL, 
 	prenom VARCHAR NOT NULL, 
-	email VARCHAR NOT NULL, # aussi une clé en cas d'homonymes
+	email VARCHAR NOT NULL,  -- clé unique d'identification en cas d'homonymes
 	telephone VARCHAR, 
 	created_at DATETIME, 
 	PRIMARY KEY (id)
@@ -75,9 +86,9 @@ CREATE TABLE users (
 
 CREATE TABLE sessions (
 	id INTEGER NOT NULL, 
-	atelier VARCHAR NOT NULL, # pose courte, pose longue, portrait
-	date DATETIME, # date de la scéance
-	capacity INTEGER NOT NULL, # nombre max de participants avant liste d'attente
+	atelier VARCHAR NOT NULL,  -- pose courte, pose longue, portrait
+	date DATETIME,             -- date de la scéance
+	capacity INTEGER NOT NULL, -- nombre max de participants avant liste d'attente
 	created_at DATETIME, 
 	PRIMARY KEY (id)
 );
@@ -94,3 +105,5 @@ CREATE TABLE registrations (
 # Outstanding Work
 1. REST API Endpoint Parity for Duplicate Detection:
 	* While `gui.py` blocks duplicate submissions, /api/registrations in `main.py` should be updated to return an HTTP 400 Bad Request if crud.is_user_registered_to_session finds an existing record.
+
+2. Switch to HTTPS

@@ -2,6 +2,16 @@
 
 Les modifications notables du projet sont documentées dans ce fichier.
 
+# v0.3.1 - 2026-11-15
+
+### Added
+* Protection anti force-brute sur l'accès administrateur : blocage temporaire d'une minute par adresse IP après 3 tentatives infructueuses consécutives avec notification du décompte restant.
+
+### Security
+* Suppression de la valeur par défaut pour API_KEY : la clé secrète doit être obligatoirement définie dans le fichier .env
+
+---
+
 # v0.3.0 - 2026-11-15
 
 ### Added

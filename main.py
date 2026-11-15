@@ -16,9 +16,15 @@ from gui import flet_main
 # Chargement du fichier .env
 load_dotenv()
 
-# Clé d'API configurée via variable d'environnement ou valeur par défaut
+# Clé d'API configurée via variable d'environnement (obligatoire dans .env)
 API_KEY_NAME = "X-API-Key"
-API_KEY_VALUE = os.getenv("API_KEY", "atelier-blanc-secret-key-6809")
+API_KEY_VALUE = os.getenv("API_KEY")
+
+if not API_KEY_VALUE:
+    raise RuntimeError(
+        "Sécurité : la variable d'environnement 'API_KEY' n'est pas définie dans .env. "
+        "Veuillez configurer une clé secrète dans le fichier .env pour démarrer l'application."
+    )
 
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
@@ -56,9 +62,10 @@ init_default_sessions()
 
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
-    description="API REST avec 3 tables (users, sessions, registrations) et interface web Flet intégrée.",
-    version="0.2.0"
+    description="API REST avec interface web Flet intégrée.",
+    version="0.3.0"
 )
+# app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None) # secure prod
 
 # --- USERS ENDPOINTS ---
 @app.get("/api/users", response_model=List[schemas.UserResponse], tags=["Users"], dependencies=[Depends(verify_api_key)])
