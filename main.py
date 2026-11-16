@@ -1,7 +1,8 @@
 import os
+import time
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI, Depends, HTTPException, Security, status
+from fastapi import FastAPI, Depends, HTTPException, Security, Request, status
 from fastapi.security import APIKeyHeader
 from sqlalchemy.orm import Session
 from typing import List
@@ -12,6 +13,13 @@ import crud
 from database import engine, get_db, SessionLocal
 import flet_fastapi
 from gui import flet_main
+from security import (
+    security_logger,
+    api_login_attempts,
+    MAX_FAILED_ATTEMPTS,
+    LOCKOUT_DURATION,
+    get_client_ip,
+)
 
 # Chargement du fichier .env
 load_dotenv()
@@ -28,13 +36,99 @@ if not API_KEY_VALUE:
 
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
-async def verify_api_key(api_key: str = Security(api_key_header)):
-    if not api_key or api_key != API_KEY_VALUE:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Clé d'API manquante ou invalide. Renseignez l'en-tête 'X-API-Key'.",
-            headers={"WWW-Authenticate": API_KEY_NAME},
+async def verify_api_key(request: Request, api_key: str = Security(api_key_header)):
+    client_ip = get_client_ip(request)
+    endpoint = f"{request.method} {request.url.path}"
+    now = time.time()
+    ip_data = api_login_attempts.get(client_ip, {"failed_attempts": 0, "locked_until": 0.0})
+
+    # 1. Vérifier si l'adresse IP est actuellement bloquée
+    if ip_data.get("locked_until", 0.0) > now:
+        remaining_sec = int(ip_data["locked_until"] - now) + 1
+        security_logger.warning(
+            f"[REST_API] Requête REJETÉE (IP {client_ip} bloquée, {remaining_sec}s restantes) sur {endpoint}"
         )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Accès bloqué suite à des échecs répétés d'authentification (IP {client_ip}).",
+            headers={"Retry-After": str(remaining_sec)},
+        )
+
+    # Réinitialisation si la période de blocage est expirée
+    if ip_data.get("locked_until", 0.0) > 0 and ip_data["locked_until"] <= now:
+        ip_data = {"failed_attempts": 0, "locked_until": 0.0}
+        api_login_attempts[client_ip] = ip_data
+
+    # 2. Clé manquante
+    if not api_key:
+        current_fails = ip_data.get("failed_attempts", 0) + 1
+        if current_fails >= MAX_FAILED_ATTEMPTS:
+            locked_until = now + LOCKOUT_DURATION
+            api_login_attempts[client_ip] = {
+                "failed_attempts": current_fails,
+                "locked_until": locked_until,
+            }
+            security_logger.error(
+                f"[REST_API] Requête non authentifiée depuis l'IP {client_ip} sur {endpoint} (tentative {current_fails}/{MAX_FAILED_ATTEMPTS}). "
+                f"PÉNALITÉ ACTIVÉE : IP bloquée pendant {LOCKOUT_DURATION}s. (En-tête '{API_KEY_NAME}' absent)"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Trop de tentatives non autorisées. IP bloquée.",
+                headers={"Retry-After": str(LOCKOUT_DURATION)},
+            )
+        else:
+            api_login_attempts[client_ip] = {
+                "failed_attempts": current_fails,
+                "locked_until": 0.0,
+            }
+            security_logger.warning(
+                f"[REST_API] Requête non authentifiée depuis l'IP {client_ip} sur {endpoint} (tentative {current_fails}/{MAX_FAILED_ATTEMPTS}). "
+                f"En-tête '{API_KEY_NAME}' absent."
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Clé d'API manquante. Renseignez l'en-tête 'X-API-Key'.",
+                headers={"WWW-Authenticate": API_KEY_NAME},
+            )
+
+    # 3. Clé incorrecte
+    if api_key != API_KEY_VALUE:
+        current_fails = ip_data.get("failed_attempts", 0) + 1
+        if current_fails >= MAX_FAILED_ATTEMPTS:
+            locked_until = now + LOCKOUT_DURATION
+            api_login_attempts[client_ip] = {
+                "failed_attempts": current_fails,
+                "locked_until": locked_until,
+            }
+            security_logger.error(
+                f"[REST_API] ÉCHEC authentification API depuis l'IP {client_ip} sur {endpoint} (tentative {current_fails}/{MAX_FAILED_ATTEMPTS}). "
+                f"PÉNALITÉ ACTIVÉE : IP bloquée pendant {LOCKOUT_DURATION}s. Valeur essayée: '{api_key}'"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Trop de tentatives d'authentification invalides. IP bloquée.",
+                headers={"Retry-After": str(LOCKOUT_DURATION)},
+            )
+        else:
+            api_login_attempts[client_ip] = {
+                "failed_attempts": current_fails,
+                "locked_until": 0.0,
+            }
+            security_logger.warning(
+                f"[REST_API] ÉCHEC authentification API depuis l'IP {client_ip} sur {endpoint} (tentative {current_fails}/{MAX_FAILED_ATTEMPTS}). "
+                f"Valeur essayée: '{api_key}'"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Clé d'API invalide.",
+                headers={"WWW-Authenticate": API_KEY_NAME},
+            )
+
+    # 4. Clé correcte : réinitialiser le compteur d'échecs
+    if ip_data.get("failed_attempts", 0) > 0:
+        api_login_attempts[client_ip] = {"failed_attempts": 0, "locked_until": 0.0}
+
     return api_key
 
 # Chemin absolu vers le dossier des assets
@@ -63,7 +157,7 @@ init_default_sessions()
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface web Flet intégrée.",
-    version="0.3.2"
+    version="0.3.3"
 )
 # app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None) # secure prod
 

@@ -2,6 +2,15 @@
 
 Les modifications notables du projet sont documentées dans ce fichier.
 
+# v0.3.3 - 2026-11-16
+
+### Security
+* Journalisation des requêtes REST API non authentifiées ou avec mauvaise clé d'API (`[REST_API]`) dans la console et dans `data/security.log`.
+* Protection anti force-brute sur l'API REST : blocage automatique par adresse IP pendant 60 secondes après 3 tentatives infructueuses (HTTP 429 Too Many Requests avec en-tête `Retry-After`).
+* Création du module centralisé `security.py` pour unifier les politiques d'authentification et les logs d'audit.
+
+---
+
 # v0.3.2 - 2026-11-16
 
 ### Added
