@@ -75,14 +75,19 @@ Json format: <http://127.0.0.1:8000/openapi.json>
 * Ne pas lancer Docker avec `sudo`, ni utiliser le port 80 dans Docker  
 ```bash
 # Build image
-docker build -t <nom_de_votre_image> .
+docker build --no-cache -t image-fastapi .
 # Run container
 docker run -d \
   --name serveur-fastapi \
   -p 8000:8000 \
   --restart unless-stopped \
   --env-file .env \
-  <nom_de_votre_image>
+  image-fastapi
+# Check environment variables
+docker ps
+docker exec -it serveur-fastapi env
+# Check Docker size
+docker system df
 # See logs with timestamps
 docker logs -f -t serveur-fastapi
 # Stop container
@@ -93,6 +98,14 @@ docker start serveur-fastapi
 docker rm -f serveur-fastapi
 # Delete inactive images & containers
 docker system prune -a
+# read back the updated SQL database
+docker cp serveur-fastapi:/app/data/inscriptions.db ./inscriptions.db
+# or more secure if app still running:
+docker exec serveur-fastapi python -c "import sqlite3; src=sqlite3.connect('/app/data/inscriptions.db'); dst=sqlite3.connect('/tmp/inscriptions_backup.db'); src.backup(dst); dst.close(); src.close()" && docker cp serveur-fastapi:/tmp/inscriptions_backup.db ./inscriptions_backup.db
+# Check integrity
+sqlite3 ./inscriptions_backup.db "PRAGMA integrity_check;"
+# Interactive Shell
+docker exec -it serveur-fastapi sh
 ```
 
 Pour un hébergeur PaaS (Render, Railway, Hugging Face) :  

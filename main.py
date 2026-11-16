@@ -63,7 +63,7 @@ init_default_sessions()
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface web Flet intégrée.",
-    version="0.3.1"
+    version="0.3.2"
 )
 # app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None) # secure prod
 

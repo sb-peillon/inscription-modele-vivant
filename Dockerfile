@@ -18,14 +18,19 @@ COPY requirements.txt .
 # 4. Installer les bibliothèques Python nécessaires
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 5. CORRECTION : Copier le code ET appliquer les bons droits d'un coup (appuser:appgrp)
+# Copier le code ET appliquer les bons droits d'un coup (appuser:appgrp)
 COPY --chown=appuser:appgrp . .
 
-# 6. CORRECTION : Basculer sur l'utilisateur non-privilégié APRÈS toutes les installations
+# Garantir les droits sur le répertoire SQLite
+RUN chown -R appuser:appgrp /app/data && chmod 750 /app/data
+
+# Basculer sur l'utilisateur non-privilégié APRÈS toutes les installations
 USER appuser
 
 # Variable recommandée pour éviter l'écriture de fichiers .pyc inutiles par Python
 ENV PYTHONDONTWRITEBYTECODE=1
+# Variable pour permettre le sortie des logs sans buffer
+ENV PYTHONUNBUFFERED=1
 
 # Exposer le port (8000 par défaut pour FastAPI / 7860 pour Hugging Face)
 EXPOSE 8000

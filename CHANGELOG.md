@@ -2,6 +2,13 @@
 
 Les modifications notables du projet sont documentées dans ce fichier.
 
+# v0.3.2 - 2026-11-16
+
+### Added
+* Docker container
+
+---
+
 # v0.3.1 - 2026-11-15
 
 ### Added
