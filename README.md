@@ -27,10 +27,10 @@ L'interface est dynamique et reflête toute modication extérieure en temps-rée
 
 
 ## Coding environment
-Le projet a étét réalisé avec l'IDE VSCodium et pyhton 3.13
+Le projet a été réalisé avec l'IDE VSCodium et python 3.13
 
 ### Continue extension for AI access
-Ouvrir le ficheir `config.yaml` avec l'engrenage de la fenêtre Continue  
+Ouvrir le fichier `config.yaml` avec l'engrenage de la fenêtre Continue  
 Obtenir une clé API <https://aistudio.google.com>  
 ou <https://openrouter.ai/activity>
 
@@ -50,7 +50,7 @@ pip install -r requirements.txt
 
 Environment variables (w/o quotes), in file `.env` at root project location
 ```bash
-API_KEY=my-secret-api-key
+API_KEY=my-long-secret-api-key
 ADMIN_PASSWORD=my-admin-passwd
 # APP_TIMEZONE=
 ```
@@ -106,6 +106,10 @@ docker exec serveur-fastapi python -c "import sqlite3; src=sqlite3.connect('/app
 sqlite3 ./inscriptions_backup.db "PRAGMA integrity_check;"
 # Interactive Shell
 docker exec -it serveur-fastapi sh
+# Who attacks me
+curl ipinfo.io/$IP
+whois $IP
+mtr $IP
 ```
 
 Pour un hébergeur PaaS (Render, Railway, Hugging Face) :  
@@ -147,4 +151,5 @@ CREATE TABLE registrations (
 1. REST API Endpoint Parity for Duplicate Detection:
 	* While `gui.py` blocks duplicate submissions, /api/registrations in `main.py` should be updated to return an HTTP 400 Bad Request if crud.is_user_registered_to_session finds an existing record.
 
-2. Switch to HTTPS
+2. HTTPS / TLS Deployment:
+	* Production deployment requires reverse proxy configuration (e.g., Nginx, Caddy, or Traefik) providing SSL/TLS termination for secure HTTPS and WSS (WebSocket) transport.

@@ -1,5 +1,7 @@
 import os
 import time
+import logging
+from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import flet as ft
@@ -14,6 +16,26 @@ ADMIN_LOCKOUT_DURATION = 60  # pénalité de 60 secondes (1 minute)
 # Dictionnaire de suivi des échecs de connexion admin par IP :
 # { client_ip: {"failed_attempts": int, "locked_until": float} }
 admin_login_attempts: dict[str, dict] = {}
+
+# Configuration du logger de sécurité (console et fichier security.log)
+SECURITY_LOG_FILE = Path(__file__).resolve().parent / "data" / "security.log"
+
+security_logger = logging.getLogger("atelier_blanc.security")
+security_logger.setLevel(logging.INFO)
+if not security_logger.handlers:
+    formatter = logging.Formatter(
+        "[%(asctime)s] [%(levelname)s] [ADMIN_AUTH] %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S"
+    )
+    ch = logging.StreamHandler()
+    ch.setFormatter(formatter)
+    security_logger.addHandler(ch)
+    try:
+        fh = logging.FileHandler(SECURITY_LOG_FILE, encoding="utf-8")
+        fh.setFormatter(formatter)
+        security_logger.addHandler(fh)
+    except Exception:
+        pass
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -753,12 +775,17 @@ async def flet_main(page: ft.Page):
             client_ip = page.client_ip or "127.0.0.1"
             now = time.time()
             ip_data = admin_login_attempts.get(client_ip, {"failed_attempts": 0, "locked_until": 0.0})
+            entered_pwd = (txt_email.value or "").strip()
+            display_pwd = entered_pwd if entered_pwd else "<vide>"
 
             # Vérifier si l'adresse IP est actuellement bloquée
             if ip_data.get("locked_until", 0.0) > now:
                 remaining_sec = int(ip_data["locked_until"] - now) + 1
+                security_logger.warning(
+                    f"Tentative de connexion admin REJETÉE (IP {client_ip} bloquée, {remaining_sec}s restantes) - Valeur essayée: '{display_pwd}'"
+                )
                 status_text.value = (
-                    f"Accès administrateur temporairement bloqué pour votre adresse IP ({client_ip})."
+                    f"Accès administrateur bloqué (IP {client_ip})."
                 )
                 status_text.color = ft.colors.RED
                 await page.update_async()
@@ -769,7 +796,6 @@ async def flet_main(page: ft.Page):
                 ip_data = {"failed_attempts": 0, "locked_until": 0.0}
                 admin_login_attempts[client_ip] = ip_data
 
-            entered_pwd = (txt_email.value or "").strip()
             # Mot de passe lu depuis le champ Email (ADMIN_PASSWORD ou API_KEY)
             valid_passwords = {
                 p for p in [
@@ -780,6 +806,9 @@ async def flet_main(page: ft.Page):
             if entered_pwd and entered_pwd in valid_passwords:
                 # Connexion réussie : réinitialisation des échecs pour cette IP
                 admin_login_attempts[client_ip] = {"failed_attempts": 0, "locked_until": 0.0}
+                security_logger.info(
+                    f"Connexion admin RÉUSSIE depuis l'IP {client_ip}."
+                )
                 is_admin[0] = True
                 txt_email.value = ""
                 status_text.value = "Mode administrateur activé."
@@ -808,9 +837,14 @@ async def flet_main(page: ft.Page):
                         "failed_attempts": current_fails,
                         "locked_until": locked_until
                     }
+                    security_logger.error(
+                        f"ÉCHEC connexion admin depuis l'IP {client_ip} (tentative {current_fails}/{MAX_ADMIN_FAILED_ATTEMPTS}). "
+                        f"PÉNALITÉ ACTIVÉE : IP bloquée pendant {ADMIN_LOCKOUT_DURATION}s. "
+                        f"Valeur erronée essayée: '{display_pwd}'"
+                    )
                     status_text.value = (
                         f"Mot de passe incorrect. {MAX_ADMIN_FAILED_ATTEMPTS} tentatives échouées : "
-                        f"accès administrateur bloqué."
+                        f"accès administrateur bloqué (IP {client_ip})."
                     )
                     status_text.color = ft.colors.RED
                 else:
@@ -818,6 +852,10 @@ async def flet_main(page: ft.Page):
                         "failed_attempts": current_fails,
                         "locked_until": 0.0
                     }
+                    security_logger.warning(
+                        f"ÉCHEC connexion admin depuis l'IP {client_ip} (tentative {current_fails}/{MAX_ADMIN_FAILED_ATTEMPTS}). "
+                        f"Valeur erronée essayée: '{display_pwd}'"
+                    )
                     status_text.value = (
                         f"Mot de passe administrateur incorrect (email). "
                         f"Tentative {current_fails}/{MAX_ADMIN_FAILED_ATTEMPTS} avant blocage."
@@ -825,6 +863,8 @@ async def flet_main(page: ft.Page):
                     status_text.color = ft.colors.RED
                 await page.update_async()
         else:
+            client_ip = page.client_ip or "127.0.0.1"
+            security_logger.info(f"Déconnexion du mode admin depuis l'IP {client_ip}.")
             is_admin[0] = False
             status_text.value = "Mode administrateur désactivé."
             status_text.color = ft.colors.GREY_700

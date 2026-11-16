@@ -6,6 +6,7 @@ Les modifications notables du projet sont documentées dans ce fichier.
 
 ### Added
 * Docker container
+* Journalisation (logs console et fichier `security.log`) des tentatives de connexion administrateur infructueuses
 
 ---
 

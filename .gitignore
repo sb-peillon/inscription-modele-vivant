@@ -3,6 +3,12 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Logs
+*.log
+
 # Environnements virtuels
 .venv/
 venv/
+
+# Env variables for security reasons (passwords...)
+.env
