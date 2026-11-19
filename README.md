@@ -1,4 +1,4 @@
-# Serveur d'Inscription Modèle Vivant
+# Serveur d'Inscription Ateliers Modèle Vivant
 
 Serveur Web d'inscription aux ateliers modèle vivant, avec gestion de file d'attente.  
 La GUI peut être avec FastAPI et Flet/Flutter (ASGI). Sinon Flask (WSGI). Django's too heavy for that.  
@@ -74,15 +74,17 @@ Json format: <http://127.0.0.1:8000/openapi.json>
 * Ne surtout pas copier le fichier .env dans l'image Docker, ni dans Git  
 * Ne pas lancer Docker avec `sudo`, ni utiliser le port 80 dans Docker  
 ```bash
+# Delete intermediate images
+docker image prune
 # Build image
-docker build --no-cache -t image-fastapi .
+docker build --no-cache -t image-ateliers .
 # Run container
 docker run -d \
   --name serveur-fastapi \
   -p 8000:8000 \
   --restart unless-stopped \
   --env-file .env \
-  image-fastapi
+  image-ateliers
 # Check environment variables
 docker ps
 docker exec -it serveur-fastapi env
@@ -98,15 +100,24 @@ docker start serveur-fastapi
 docker rm -f serveur-fastapi
 # Delete inactive images & containers
 docker system prune -a
-# read back the updated SQL database
+# Read back the updated SQL database
 docker cp serveur-fastapi:/app/data/inscriptions.db ./inscriptions.db
 # or more secure if app still running:
 docker exec serveur-fastapi python -c "import sqlite3; src=sqlite3.connect('/app/data/inscriptions.db'); dst=sqlite3.connect('/tmp/inscriptions_backup.db'); src.backup(dst); dst.close(); src.close()" && docker cp serveur-fastapi:/tmp/inscriptions_backup.db ./inscriptions_backup.db
 # Check integrity
 sqlite3 ./inscriptions_backup.db "PRAGMA integrity_check;"
+# Other possibility for persistent storage of data (Docker Volume)
+docker volume create volume-ateliers
+docker run -d \
+  --name serveur-fastapi \
+  -p 8000:8000 \
+  --restart unless-stopped \
+  --env-file .env \
+  -v volume-ateliers:/app/data \
+  image-ateliers
 # Interactive Shell
 docker exec -it serveur-fastapi sh
-# Who attacks me
+# Who attacked me
 curl ipinfo.io/$IP
 whois $IP
 mtr $IP
