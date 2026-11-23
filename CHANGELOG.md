@@ -2,6 +2,16 @@
 
 Les modifications notables du projet sont documentées dans ce fichier.
 
+# v0.4.1 - 2026-11-XX
+
+### Added
+* TODO Ajout créneau horaire des sessions
+
+### Fixed
+* "Page is disconnected" issue
+
+---
+
 # v0.4.0 - 2026-11-23
 
 ### Added

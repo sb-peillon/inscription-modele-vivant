@@ -815,6 +815,8 @@ async def flet_main(page: ft.Page):
             # 3. Notification en temps réel sur l'interface Flet
             async def update_ui():
                 try:
+                    if getattr(page, "connection", None) is None:
+                        return
                     if sent_count[0] < total_to_send:
                         status_text.value = (
                             f"Envoi des notifications en cours ({sent_count[0]}/{total_to_send})..."
@@ -1160,7 +1162,26 @@ async def flet_main(page: ft.Page):
     # Synchronisation temps réel multi-clients
     async def on_broadcast(message):
         if message == "refresh":
-            await load_data()
-            await page.update_async()
+            # Si la session est déconnectée, se désabonner et ignorer l'actualisation
+            if getattr(page, "connection", None) is None:
+                try:
+                    await page.pubsub.unsubscribe_all_async()
+                except Exception:
+                    pass
+                return
+            try:
+                await load_data()
+                await page.update_async()
+            except Exception:
+                pass
 
     await page.pubsub.subscribe_async(on_broadcast)
+
+    # Désabonnement immédiat du pubsub lorsque la page se déconnecte (onglet fermé / rechargé)
+    async def page_disconnect(e):
+        try:
+            await page.pubsub.unsubscribe_all_async()
+        except Exception:
+            pass
+
+    page.on_disconnect = page_disconnect
