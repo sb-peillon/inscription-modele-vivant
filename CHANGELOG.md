@@ -2,6 +2,15 @@
 
 Les modifications notables du projet sont documentées dans ce fichier.
 
+# v0.4.0 - 2026-11-23
+
+### Added
+* Notification par mail lorsque qu'une nouvelle session d'atelier est ajoutée  
+* L'envoi de la notication se fait manuellement par un bouton en mode administrateur
+* Migration automatique de la base SQL existante
+
+---
+
 # v0.3.3 - 2026-11-16
 
 ### Security

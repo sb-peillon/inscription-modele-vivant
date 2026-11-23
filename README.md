@@ -4,6 +4,7 @@ Serveur Web d'inscription aux ateliers modèle vivant, avec gestion de file d'at
 La GUI peut être avec FastAPI et Flet/Flutter (ASGI). Sinon Flask (WSGI). Django's too heavy for that.  
 Pour des raisons de souplesse et d'interactivité, FastAPI/Flet a été retenu.  
 L'accès à la base SQLlite se fait par SQLAlchemy  
+Les notifications par email se font par SMTP via Brevo (alternatives: Brevo [fr], MailJet [fr] Resend [us]...)  
 
 ## Features
 
@@ -11,13 +12,14 @@ Tables SQL:
 * users (données personnelles des inscrits)
 * sessions (date, type de session d'atelier, et nombre max de candidats)
 * registrations (inscription d'un user à une session)
+* notifications (envoi de mail pour informer des nouvelles sessions)
 
 Les utilisateurs sont identifiés par leur email, ce qui permet de préremplir automatiquement le formulaire pour un utilisateur déjà connu. L'interface est mise à jour en temps réel pour tous les utilisateurs connectés.  
 L'interface affiche les sessions à venir uniquement, mais les infos des sessions passées sont conservées en base de données.
 
-Le mode administrateur permet de lire les infos personnelles des utilisateurs (autrement cachées), de supprimer des utilisateurs qui se désistent afin de gérer la liste d'attente, et gérer ou modifier des sessions d'atelier.
+Le mode administrateur permet de lire les infos personnelles des utilisateurs (autrement cachées), de supprimer des utilisateurs qui se désistent afin de gérer la liste d'attente. Il permet aussi de gérer, modifier ou notifier les sessions d'atelier.
 
-L'interface est dynamique et reflête toute modication extérieure en temps-réel.
+L'interface GUI est dynamique et reflête toute modication extérieure en temps-réel.
 
 <img src="data/app_modele_vivant_1.png" alt="Mode Utilisateur" width="400">  <img src="data/app_modele_vivant_2.png" alt="Mode Admin" width="500">
 
@@ -53,6 +55,8 @@ Environment variables (w/o quotes), in file `.env` at root project location
 API_KEY=my-long-secret-api-key
 ADMIN_PASSWORD=my-admin-passwd
 # APP_TIMEZONE=
+SITE_URL=zethus.hopto.org:8000
+
 ```
 If either admin password is defined, API_KEY can also be used as admin password (to never disclose)
 
@@ -106,14 +110,18 @@ docker cp serveur-fastapi:/app/data/inscriptions.db ./inscriptions.db
 docker exec serveur-fastapi python -c "import sqlite3; src=sqlite3.connect('/app/data/inscriptions.db'); dst=sqlite3.connect('/tmp/inscriptions_backup.db'); src.backup(dst); dst.close(); src.close()" && docker cp serveur-fastapi:/tmp/inscriptions_backup.db ./inscriptions_backup.db
 # Check integrity
 sqlite3 ./inscriptions_backup.db "PRAGMA integrity_check;"
-# Other possibility for persistent storage of data (Docker Volume)
+# Other better possibility for persistent storage of data (Docker Volume) and enhanced securoty
 docker volume create volume-ateliers
+docker volume inspect volume-ateliers
 docker run -d \
   --name serveur-fastapi \
   -p 8000:8000 \
   --restart unless-stopped \
   --env-file .env \
   -v volume-ateliers:/app/data \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --read-only \
   image-ateliers
 # Interactive Shell
 docker exec -it serveur-fastapi sh
@@ -134,8 +142,9 @@ CREATE TABLE users (
 	id INTEGER NOT NULL, 
 	nom VARCHAR NOT NULL, 
 	prenom VARCHAR NOT NULL, 
-	email VARCHAR NOT NULL,  -- clé unique d'identification en cas d'homonymes
+	email VARCHAR NOT NULL,        -- clé unique d'identification en cas d'homonymes
 	telephone VARCHAR, 
+	accepts_notifications BOOLEAN, -- session notification by mail
 	created_at DATETIME, 
 	PRIMARY KEY (id)
 );
@@ -154,6 +163,15 @@ CREATE TABLE registrations (
 	user_id INTEGER NOT NULL, 
 	session_id INTEGER NOT NULL, 
 	created_at DATETIME, 
+	PRIMARY KEY (id)
+);
+
+CREATE TABLE notifications (
+	id INTEGER NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	session_id INTEGER NOT NULL, 
+	sent_at DATETIME,        -- date d'envoi de la notification/mail
+	status VARCHAR NOT NULL, -- pending, sent, delivered, rejected, failed...
 	PRIMARY KEY (id)
 );
 ```

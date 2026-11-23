@@ -6,6 +6,9 @@ import schemas
 def get_users(db: Session):
     return db.query(models.User).order_by(models.User.id.asc()).all()
 
+def get_user_by_id(db: Session, user_id: int):
+    return db.query(models.User).filter(models.User.id == user_id).first()
+
 def get_user_by_email(db: Session, email: str):
     return db.query(models.User).filter(models.User.email == email).first()
 
@@ -56,6 +59,40 @@ def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone
             db.commit()
             db.refresh(db_user)
     return db_user
+
+def update_user(
+    db: Session,
+    user_id: int,
+    nom: str = None,
+    prenom: str = None,
+    email: str = None,
+    telephone: str = None,
+    accepts_notifications: bool = None
+):
+    db_user = get_user_by_id(db, user_id)
+    if not db_user:
+        return None
+    if nom is not None:
+        db_user.nom = nom
+    if prenom is not None:
+        db_user.prenom = prenom
+    if email is not None:
+        db_user.email = email
+    if telephone is not None:
+        db_user.telephone = telephone
+    if accepts_notifications is not None:
+        db_user.accepts_notifications = accepts_notifications
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+def delete_user(db: Session, user_id: int):
+    db_user = get_user_by_id(db, user_id)
+    if not db_user:
+        return False
+    db.delete(db_user)
+    db.commit()
+    return True
 
 # --- SESSIONS ---
 def get_sessions(db: Session):
@@ -162,6 +199,11 @@ def delete_registration(db: Session, registration_id: int):
 # --- NOTIFICATIONS ---
 def get_notifications(db: Session):
     return db.query(models.Notification).order_by(models.Notification.id.asc()).all()
+
+def get_pending_or_failed_notifications(db: Session):
+    return db.query(models.Notification).filter(
+        models.Notification.status.in_(["pending", "failed"])
+    ).order_by(models.Notification.id.asc()).all()
 
 def get_notifications_by_session(db: Session, session_id: int):
     return db.query(models.Notification).filter(models.Notification.session_id == session_id).order_by(models.Notification.id.asc()).all()

@@ -13,6 +13,13 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     pass
 
+class UserUpdate(BaseModel):
+    nom: Optional[str] = None
+    prenom: Optional[str] = None
+    email: Optional[EmailStr] = None
+    telephone: Optional[str] = None
+    accepts_notifications: Optional[bool] = None
+
 class UserResponse(UserBase):
     id: int
     created_at: datetime

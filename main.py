@@ -169,7 +169,7 @@ init_default_sessions()
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface web Flet intégrée.",
-    version="0.3.3"
+    version="0.4.0"
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod
 
@@ -181,6 +181,35 @@ def read_users(db: Session = Depends(get_db)):
 @app.post("/api/users", response_model=schemas.UserResponse, tags=["Users"], dependencies=[Depends(verify_api_key)])
 def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     return crud.create_user(db, user)
+
+@app.get("/api/users/{user_id}", response_model=schemas.UserResponse, tags=["Users"], dependencies=[Depends(verify_api_key)])
+def read_user(user_id: int, db: Session = Depends(get_db)):
+    user = crud.get_user_by_id(db, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    return user
+
+@app.put("/api/users/{user_id}", response_model=schemas.UserResponse, tags=["Users"], dependencies=[Depends(verify_api_key)])
+def update_user(user_id: int, user: schemas.UserUpdate, db: Session = Depends(get_db)):
+    updated = crud.update_user(
+        db,
+        user_id=user_id,
+        nom=user.nom,
+        prenom=user.prenom,
+        email=user.email,
+        telephone=user.telephone,
+        accepts_notifications=user.accepts_notifications,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    return updated
+
+@app.delete("/api/users/{user_id}", tags=["Users"], dependencies=[Depends(verify_api_key)])
+def delete_user(user_id: int, db: Session = Depends(get_db)):
+    success = crud.delete_user(db, user_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    return {"message": "Utilisateur supprimé avec succès"}
 
 # --- SESSIONS ENDPOINTS ---
 @app.get("/api/sessions", response_model=List[schemas.SessionResponse], tags=["Sessions"], dependencies=[Depends(verify_api_key)])

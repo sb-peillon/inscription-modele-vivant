@@ -9,7 +9,6 @@ import inspect
 import sys
 import importlib
 import asyncio
-import re
 from email.message import EmailMessage
 from email.utils import formataddr
 from pathlib import Path
@@ -39,7 +38,7 @@ def get_smtp_config(config: Optional[dict] = None) -> dict:
       - SMTP_USE_SSL : True pour SSL direct (port 465)
       - SMTP_USE_TLS : True pour STARTTLS (port 587)
       - SMTP_TIMEOUT : Délai d'attente réseau en secondes (défaut : 30)
-      - SMTP_UNSUBSCRIBE : Lien de désinscription inséré dans {{unsubscribe}} (défaut : mailto:<SMTP_FROM>)
+      - SMTP_UNSUBSCRIBE : Lien de désinscription inséré dans {unsubscribe} (défaut : mailto:<SMTP_FROM>)
     """
     cfg = config or {}
 
@@ -207,24 +206,10 @@ def send_mail(
         msg["To"] = ", ".join(recipients)
 
         # Contenu texte brut obligatoire
-        if text_content and "{{" in text_content:
-            unsubscribe_link = (
-                smtp_cfg.get("unsubscribe")
-                or os.getenv("SMTP_UNSUBSCRIBE")
-                or f"mailto:{from_email}"
-            )
-            text_content = re.sub(r"\{\{unsubscribe\}\}", unsubscribe_link, text_content)
-
         msg.set_content(text_content or "")
 
         # Version HTML alternative si fournie
         if html_content:
-            unsubscribe_link = (
-                smtp_cfg.get("unsubscribe")
-                or os.getenv("SMTP_UNSUBSCRIBE")
-                or f"mailto:{from_email}"
-            )
-            html_content = re.sub(r"\{\{unsubscribe\}\}", unsubscribe_link, html_content)
             msg.add_alternative(html_content, subtype="html")
 
         # Pièces jointes éventuelles
@@ -308,6 +293,15 @@ def send_test_mail(
     :param config: Configuration SMTP optionnelle.
     :return: True si l'envoi a réussi, False sinon.
     """
+    smtp_cfg = get_smtp_config(config)
+    from_email = smtp_cfg.get("from_email") or ""
+    unsubscribe = (
+        smtp_cfg.get("unsubscribe")
+        or os.getenv("SMTP_UNSUBSCRIBE")
+        or (f"mailto:{from_email}" if from_email else "")
+    )
+    site_url = os.getenv("SITE_URL") or os.getenv("APP_URL") or "https://atelierblanclannion.com"
+
     subject = "Test de notification SMTP - Atelier Modèle Vivant"
 
     text_content = (
@@ -318,7 +312,7 @@ def send_test_mail(
         "L'équipe Atelier Modèle Vivant\n"
         "\n"
         "    Cet e-mail a été envoyé par l'Atelier Blanc.\n"
-        "    Cliquer ici pour ne plus recevoir nos e-mails: {{unsubscribe}}\n"
+        f"    Cliquer ici pour ne plus recevoir nos e-mails: {unsubscribe}\n"
     )
 
     html_content = (
@@ -352,7 +346,7 @@ def send_test_mail(
         "    <!-- Votre bloc de désinscription Brevo -->\n"
         "    <div style='margin: 8px 0 0 0; padding: 0; font-size: 11px;'>\n"
         "        Pour ne plus recevoir nos e-mails, \n"
-        "        <a href='{{unsubscribe}}' target='_blank' style='color: #007bff; text-decoration: none; font-weight: bold;'>cliquez ici pour vous désabonner</a>.\n"
+        f"        <a href='{unsubscribe}' target='_blank' style='color: #007bff; text-decoration: none; font-weight: bold;'>cliquez ici pour vous désabonner</a>.\n"
         "    </div>\n"
         "</div>\n"
         "</body>\n"

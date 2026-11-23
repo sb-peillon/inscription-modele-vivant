@@ -1,5 +1,7 @@
 import os
 import time
+import asyncio
+import logging
 from pathlib import Path
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -7,12 +9,16 @@ import flet as ft
 from database import SessionLocal
 import crud
 import schemas
+import models
+from mail_notification import send_mail_async
 from security import (
     security_logger,
     admin_login_attempts,
     MAX_FAILED_ATTEMPTS,
     LOCKOUT_DURATION,
 )
+
+logger = logging.getLogger(__name__)
 
 NEW_SESSION_KEY = "<Nouvelle>"
 
@@ -66,6 +72,7 @@ def is_session_not_past(s) -> bool:
     return sess_date >= today
 
 async def flet_main(page: ft.Page):
+    loop = asyncio.get_running_loop()
     page.title = "Atelier Blanc - Modèle vivant"
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 12
@@ -738,6 +745,212 @@ async def flet_main(page: ft.Page):
         on_click=admin_save_click,
     )
 
+    # Dialogue de confirmation pour l'envoi des notifications
+    dlg_notify_content = ft.Text("", size=14)
+
+    async def cancel_notify(e):
+        dlg_confirm_notify.open = False
+        await page.update_async()
+
+    async def confirm_send_notifications(e):
+        dlg_confirm_notify.open = False
+        db = SessionLocal()
+        try:
+            notifs = crud.get_pending_or_failed_notifications(db)
+            mail_tasks = []
+            for n in notifs:
+                if n.user and n.user.email and n.session:
+                    mail_tasks.append({
+                        "notif_id": n.id,
+                        "to_email": n.user.email,
+                        "prenom": n.user.prenom or "",
+                        "nom": n.user.nom or "",
+                        "atelier": n.session.atelier or "Atelier de modèle vivant",
+                        "date_str": n.session.date.strftime("%d/%m/%Y") if n.session.date else "Date à préciser",
+                        "capacity": n.session.capacity or 10,
+                    })
+        finally:
+            db.close()
+
+        if not mail_tasks:
+            status_text.value = "Aucune notification valide à envoyer."
+            status_text.color = ft.colors.BLUE_700
+            await page.update_async()
+            return
+
+        total_to_send = len(mail_tasks)
+        status_text.value = f"Envoi des notifications en cours (0/{total_to_send})..."
+        status_text.color = ft.colors.BLUE_700
+        btn_admin_notify.disabled = True
+        await page.update_async()
+
+        sent_count = [0]
+        success_count = [0]
+        failed_count = [0]
+
+        def on_mail_sent(mail_id: int, status: bool, error=None):
+            # 1. Mise à jour de la base de données
+            db_cb = SessionLocal()
+            try:
+                now_utc = datetime.utcnow() if status else None
+                new_status = "sent" if status else "failed"
+                crud.update_notification(
+                    db_cb,
+                    notification_id=int(mail_id),
+                    status=new_status,
+                    sent_at=now_utc
+                )
+            except Exception as ex:
+                logger.error(f"Erreur mise à jour notification #{mail_id}: {ex}")
+            finally:
+                db_cb.close()
+
+            # 2. Comptage
+            sent_count[0] += 1
+            if status:
+                success_count[0] += 1
+            else:
+                failed_count[0] += 1
+
+            # 3. Notification en temps réel sur l'interface Flet
+            async def update_ui():
+                try:
+                    if sent_count[0] < total_to_send:
+                        status_text.value = (
+                            f"Envoi des notifications en cours ({sent_count[0]}/{total_to_send})..."
+                        )
+                        status_text.color = ft.colors.BLUE_700
+                    else:
+                        btn_admin_notify.disabled = False
+                        if failed_count[0] == 0:
+                            status_text.value = (
+                                f"Envoi des notifications terminé : {success_count[0]} e-mail(s) envoyé(s) avec succès !"
+                            )
+                            status_text.color = ft.colors.GREEN_700
+                        else:
+                            status_text.value = (
+                                f"Envoi des notifications terminé : {success_count[0]} envoyé(s), {failed_count[0]} échec(s)."
+                            )
+                            status_text.color = ft.colors.ORANGE_800
+                    await page.update_async()
+                except Exception:
+                    pass
+
+            asyncio.run_coroutine_threadsafe(update_ui(), loop)
+
+        site_url = os.getenv("SITE_URL") or os.getenv("APP_URL") or "https://atelierblanclannion.com"
+        inscription_email = os.getenv("INSCRIPTION_EMAIL") or "inscription@atelierblanclannion.com"
+        unsubscribe = os.getenv("SMTP_UNSUBSCRIBE") or f"mailto:{inscription_email}"
+
+        for task in mail_tasks:
+            recipient_name = f"{task['prenom']} {task['nom']}".strip()
+            subject = f"Atelier Blanc - Modèle vivant - Session {task['atelier']}"
+            text_content = (
+                f"Bonjour {recipient_name},\n\n"
+                f"Une session d'atelier de modèle vivant a été programmée :\n"
+                f" - Atelier : {task['atelier']}\n"
+                f" - Date de l'atelier : {task['date_str']}\n"
+                f" - Capacité : {task['capacity']} places\n\n"
+                f"Pour vous inscrire, rendez-vous dès maintenant sur le site web :\n"
+                f"{site_url}\n"
+                f"(ou par e-mail : {inscription_email})\n\n"
+                f"Cordialement,\n"
+                f"L'équipe Atelier Blanc - Modèle Vivant\n\n"
+                f"Cet e-mail a été envoyé par l'Atelier Blanc.\n"
+                f"Pour ne plus recevoir nos e-mails : {unsubscribe}\n"
+            )
+            html_content = (
+                "<!DOCTYPE html>\n"
+                "<html lang='fr'>\n"
+                "<head><meta charset='utf-8'></head>\n"
+                "<body style='font-family: Arial, sans-serif; color: #333; line-height: 1.6; margin: 0; padding: 20px;'>\n"
+                "  <div style='max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e0e0e0; "
+                "border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.05);'>\n"
+                "    <div style='background-color: #2c3e50; color: #ffffff; padding: 18px 24px;'>\n"
+                "      <h2 style='margin: 0; font-size: 20px;'>Atelier Blanc - Modèle Vivant</h2>\n"
+                "    </div>\n"
+                "    <div style='padding: 24px;'>\n"
+                f"      <h3 style='color: #2c3e50; margin-top: 0;'>Nouvelle session d'atelier</h3>\n"
+                f"      <p>Bonjour {recipient_name},</p>\n"
+                "      <p>Une session d'atelier de modèle vivant a été programmée :</p>\n"
+                "      <div style='background-color: #f8f9fa; border-left: 4px solid #3498db; padding: 12px 16px; margin: 20px 0;'>\n"
+                f"        <p style='margin: 4px 0;'><strong>Atelier :</strong> {task['atelier']}</p>\n"
+                f"        <p style='margin: 4px 0;'><strong>Date de l'atelier :</strong> {task['date_str']}</p>\n"
+                f"        <p style='margin: 4px 0;'><strong>Capacité :</strong> {task['capacity']} places</p>\n"
+                "      </div>\n"
+                "      <div style='text-align: center; margin: 25px 0;'>\n"
+                f"        <a href='{site_url}' style='background-color: #2c3e50; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>S'inscrire à l'atelier</a>\n"
+                "      </div>\n"
+                f"      <p style='font-size: 13px; color: #555;'>Lien direct d'inscription : <a href='{site_url}' style='color: #007bff;'>{site_url}</a><br>Email : <a href='mailto:{inscription_email}' style='color: #007bff;'>{inscription_email}</a></p>\n"
+                "      <p style='margin-bottom: 0;'>Cordialement,<br><em>L'équipe Atelier Blanc</em></p>\n"
+                "    </div>\n"
+                "  </div>\n"
+                "  <div style='background-color: #f8f9fa; padding: 20px; text-align: center; font-size: 11px; color: #6c757d; max-width: 600px; margin: 0 auto;'>\n"
+                "    Cet e-mail a été envoyé par l'Atelier Blanc.<br>\n"
+                f"    Pour ne plus recevoir nos e-mails, <a href='{unsubscribe}' target='_blank' style='color: #007bff;'>cliquez ici pour vous désabonner</a>.\n"
+                "  </div>\n"
+                "</body>\n"
+                "</html>"
+            )
+            send_mail_async(
+                mail_id=task["notif_id"],
+                to_emails=task["to_email"],
+                subject=subject,
+                text_content=text_content,
+                html_content=html_content,
+                callback=on_mail_sent,
+            )
+
+    dlg_confirm_notify = ft.AlertDialog(
+        modal=True,
+        title=ft.Row([
+            ft.Icon(ft.icons.FORWARD_TO_INBOX, color=ft.colors.TEAL_700, size=28),
+            ft.Text("Notifier les membres", weight=ft.FontWeight.BOLD),
+        ], spacing=10),
+        content=dlg_notify_content,
+        actions=[
+            ft.TextButton("Annuler", on_click=cancel_notify),
+            ft.ElevatedButton(
+                "Envoyer les notifications",
+                color=ft.colors.WHITE,
+                bgcolor=ft.colors.TEAL_700,
+                on_click=confirm_send_notifications,
+            ),
+        ],
+        actions_alignment=ft.MainAxisAlignment.END,
+    )
+
+    async def admin_notify_click(e):
+        db = SessionLocal()
+        try:
+            notifs = crud.get_pending_or_failed_notifications(db)
+            count = len(notifs)
+        finally:
+            db.close()
+
+        if count == 0:
+            status_text.value = "Aucune notification en attente ou en échec à envoyer."
+            status_text.color = ft.colors.BLUE_700
+            await page.update_async()
+            return
+
+        dlg_notify_content.value = (
+            f"Il y a actuellement {count} notification(s) en attente ('pending') ou en échec ('failed').\n\n"
+            f"Confirmez-vous l'envoi des e-mails de notification à tous les membres utilisateurs concernés ?"
+        )
+        page.dialog = dlg_confirm_notify
+        dlg_confirm_notify.open = True
+        await page.update_async()
+
+    btn_admin_notify = ft.ElevatedButton(
+        text="Notifier",
+        icon=ft.icons.SEND,
+        color=ft.colors.WHITE,
+        bgcolor=ft.colors.TEAL_700,
+        height=45,
+        on_click=admin_notify_click,
+    )
+
     btn_admin_delete = ft.ElevatedButton(
         text="Supprimer",
         icon=ft.icons.DELETE_FOREVER,
@@ -884,7 +1097,7 @@ async def flet_main(page: ft.Page):
     )
 
     admin_actions_row = ft.Row(
-        controls=[btn_admin_save, btn_admin_delete, btn_admin_exit],
+        controls=[btn_admin_save, btn_admin_notify, btn_admin_delete, btn_admin_exit],
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         spacing=10,
     )
