@@ -4,8 +4,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Security, Request, status
 from fastapi.security import APIKeyHeader
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 
 import models
 import schemas
@@ -137,6 +138,17 @@ ASSETS_DIR = Path(__file__).resolve().parent / "data"
 # Création des tables dans la base SQLite au démarrage
 models.Base.metadata.create_all(bind=engine)
 
+# Migration automatique pour les colonnes manquantes dans la table users
+def ensure_user_schema():
+    inspector = inspect(engine)
+    if "users" in inspector.get_table_names():
+        columns = [c["name"] for c in inspector.get_columns("users")]
+        if "accepts_notifications" not in columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE users ADD COLUMN accepts_notifications BOOLEAN DEFAULT 1"))
+
+ensure_user_schema()
+
 # Initialisation des sessions par défaut si la table est vide
 def init_default_sessions():
     db = SessionLocal()
@@ -208,6 +220,42 @@ def delete_registration(registration_id: int, db: Session = Depends(get_db)):
     if not success:
         raise HTTPException(status_code=404, detail="Inscription non trouvée")
     return {"message": "Inscription supprimée avec succès"}
+
+# --- NOTIFICATIONS ENDPOINTS ---
+@app.get("/api/notifications", response_model=List[schemas.NotificationResponse], tags=["Notifications"], dependencies=[Depends(verify_api_key)])
+def read_notifications(session_id: Optional[int] = None, db: Session = Depends(get_db)):
+    if session_id is not None:
+        return crud.get_notifications_by_session(db, session_id)
+    return crud.get_notifications(db)
+
+@app.post("/api/notifications", response_model=schemas.NotificationResponse, tags=["Notifications"], dependencies=[Depends(verify_api_key)])
+def create_notification(notification: schemas.NotificationCreate, db: Session = Depends(get_db)):
+    if not db.query(models.User).filter(models.User.id == notification.user_id).first():
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    if not db.query(models.Session).filter(models.Session.id == notification.session_id).first():
+        raise HTTPException(status_code=404, detail="Session non trouvée")
+    return crud.create_notification(db, notification)
+
+@app.get("/api/notifications/{notification_id}", response_model=schemas.NotificationResponse, tags=["Notifications"], dependencies=[Depends(verify_api_key)])
+def read_notification(notification_id: int, db: Session = Depends(get_db)):
+    notification = crud.get_notification_by_id(db, notification_id)
+    if not notification:
+        raise HTTPException(status_code=404, detail="Notification non trouvée")
+    return notification
+
+@app.put("/api/notifications/{notification_id}", response_model=schemas.NotificationResponse, tags=["Notifications"], dependencies=[Depends(verify_api_key)])
+def update_notification(notification_id: int, notification: schemas.NotificationUpdate, db: Session = Depends(get_db)):
+    updated = crud.update_notification(db, notification_id, status=notification.status, sent_at=notification.sent_at)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Notification non trouvée")
+    return updated
+
+@app.delete("/api/notifications/{notification_id}", tags=["Notifications"], dependencies=[Depends(verify_api_key)])
+def delete_notification(notification_id: int, db: Session = Depends(get_db)):
+    success = crud.delete_notification(db, notification_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Notification non trouvée")
+    return {"message": "Notification supprimée avec succès"}
 
 # Intégration de l'application GUI Flet sur la racine Web / avec les assets du dossier data
 app.mount("/", flet_fastapi.app(flet_main, assets_dir=str(ASSETS_DIR)))

@@ -578,6 +578,7 @@ async def flet_main(page: ft.Page):
         try:
             sess = crud.get_session_by_id(db, session_id)
             sess_name = sess.atelier if sess else f"#{session_id}"
+            crud.delete_notifications_by_session(db, session_id)
             crud.delete_session(db, session_id)
             status_text.value = f"Session '{sess_name}' et toutes ses inscriptions supprimées définitivement."
             status_text.color = ft.colors.ORANGE_800
@@ -648,6 +649,7 @@ async def flet_main(page: ft.Page):
 
         db = SessionLocal()
         try:
+            target_session_id = None
             if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
                 # Création d'une nouvelle session
                 new_sess = crud.create_session(
@@ -658,6 +660,7 @@ async def flet_main(page: ft.Page):
                         capacity=capacity_val
                     )
                 )
+                target_session_id = new_sess.id
                 status_text.value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
                 status_text.color = ft.colors.GREEN_700
                 txt_admin_atelier.value = ""
@@ -676,11 +679,15 @@ async def flet_main(page: ft.Page):
                     capacity=capacity_val
                 )
                 if updated:
+                    target_session_id = session_id
                     status_text.value = f"Session '{atelier_val}' mise à jour avec succès !"
                     status_text.color = ft.colors.GREEN_700
                 else:
                     status_text.value = "Session introuvable pour la mise à jour."
                     status_text.color = ft.colors.RED
+
+            if target_session_id:
+                crud.create_notifications_for_session(db, target_session_id)
         except Exception as ex:
             status_text.value = f"Erreur : {ex}"
             status_text.color = ft.colors.RED

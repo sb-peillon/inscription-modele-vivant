@@ -21,14 +21,15 @@ def create_user(db: Session, user: schemas.UserCreate):
         nom=user.nom,
         prenom=user.prenom,
         email=user.email,
-        telephone=user.telephone
+        telephone=user.telephone,
+        accepts_notifications=user.accepts_notifications
     )
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
     return db_user
 
-def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone: str = None):
+def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone: str = None, accepts_notifications: bool = True):
     # On cherche par email ou par nom+prenom+email
     db_user = get_user_by_email(db, email)
     if not db_user:
@@ -36,15 +37,22 @@ def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone
             nom=nom,
             prenom=prenom,
             email=email,
-            telephone=telephone
+            telephone=telephone,
+            accepts_notifications=accepts_notifications if accepts_notifications is not None else True
         )
         db.add(db_user)
         db.commit()
         db.refresh(db_user)
     else:
         # Met à jour le téléphone s'il a été renseigné
+        updated = False
         if telephone and db_user.telephone != telephone:
             db_user.telephone = telephone
+            updated = True
+        if accepts_notifications is not None and db_user.accepts_notifications != accepts_notifications:
+            db_user.accepts_notifications = accepts_notifications
+            updated = True
+        if updated:
             db.commit()
             db.refresh(db_user)
     return db_user
@@ -84,6 +92,7 @@ def delete_session(db: Session, session_id: int):
     db_session = get_session_by_id(db, session_id)
     if not db_session:
         return False
+    delete_notifications_by_session(db, session_id)
     db.delete(db_session)
     db.commit()
     return True
@@ -115,7 +124,14 @@ def is_user_registered_to_session(db: Session, email: str, session_id: int):
     ).first()
 
 def register_user_to_session(db: Session, data: schemas.UserRegistrationCreate):
-    user = get_or_create_user(db, nom=data.nom, prenom=data.prenom, email=data.email, telephone=data.telephone)
+    user = get_or_create_user(
+        db,
+        nom=data.nom,
+        prenom=data.prenom,
+        email=data.email,
+        telephone=data.telephone,
+        accepts_notifications=data.accepts_notifications if data.accepts_notifications is not None else True
+    )
     
     # Vérifier si déjà inscrit à cette session
     existing = db.query(models.Registration).filter(
@@ -142,3 +158,73 @@ def delete_registration(db: Session, registration_id: int):
         db.commit()
         return True
     return False
+
+# --- NOTIFICATIONS ---
+def get_notifications(db: Session):
+    return db.query(models.Notification).order_by(models.Notification.id.asc()).all()
+
+def get_notifications_by_session(db: Session, session_id: int):
+    return db.query(models.Notification).filter(models.Notification.session_id == session_id).order_by(models.Notification.id.asc()).all()
+
+def create_notification(db: Session, notification: schemas.NotificationCreate):
+    db_item = models.Notification(
+        user_id=notification.user_id,
+        session_id=notification.session_id,
+        sent_at=notification.sent_at,
+        status=notification.status or "pending"
+    )
+    db.add(db_item)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+def create_notifications_for_session(db: Session, session_id: int):
+    # Récupérer tous les utilisateurs acceptant les notifications
+    users = db.query(models.User).filter(models.User.accepts_notifications == True).all()
+    # Récupérer les identifiants d'utilisateurs ayant déjà une notification pour cette session
+    existing_user_ids = {
+        row[0] for row in db.query(models.Notification.user_id).filter(
+            models.Notification.session_id == session_id
+        ).all()
+    }
+    new_notifs = []
+    for user in users:
+        if user.id not in existing_user_ids:
+            notif = models.Notification(
+                user_id=user.id,
+                session_id=session_id,
+                status="pending"
+            )
+            db.add(notif)
+            new_notifs.append(notif)
+    if new_notifs:
+        db.commit()
+    return new_notifs
+
+def delete_notifications_by_session(db: Session, session_id: int):
+    deleted = db.query(models.Notification).filter(models.Notification.session_id == session_id).delete()
+    db.commit()
+    return deleted
+
+def get_notification_by_id(db: Session, notification_id: int):
+    return db.query(models.Notification).filter(models.Notification.id == notification_id).first()
+
+def update_notification(db: Session, notification_id: int, status: str = None, sent_at = None):
+    db_item = get_notification_by_id(db, notification_id)
+    if not db_item:
+        return None
+    if status is not None:
+        db_item.status = status
+    if sent_at is not None:
+        db_item.sent_at = sent_at
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+def delete_notification(db: Session, notification_id: int):
+    db_item = get_notification_by_id(db, notification_id)
+    if not db_item:
+        return False
+    db.delete(db_item)
+    db.commit()
+    return True

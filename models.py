@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base
@@ -11,9 +11,11 @@ class User(Base):
     prenom = Column(String, nullable=False)
     email = Column(String, nullable=False, index=True)
     telephone = Column(String, nullable=True)
+    accepts_notifications = Column(Boolean, default=True, server_default="1")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     registrations = relationship("Registration", back_populates="user", cascade="all, delete-orphan")
+    notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
 
 
 class Session(Base):
@@ -26,6 +28,7 @@ class Session(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     registrations = relationship("Registration", back_populates="session", cascade="all, delete-orphan")
+    notifications = relationship("Notification", back_populates="session", cascade="all, delete-orphan")
 
 
 class Registration(Base):
@@ -38,3 +41,16 @@ class Registration(Base):
 
     user = relationship("User", back_populates="registrations")
     session = relationship("Session", back_populates="registrations")
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False)
+    sent_at = Column(DateTime, nullable=True)        # date d'envoi de la notification/mail
+    status = Column(String, nullable=False, default="pending")          # pending, sent, delivered, rejected, failed...
+
+    user = relationship("User", back_populates="notifications")
+    session = relationship("Session", back_populates="notifications")

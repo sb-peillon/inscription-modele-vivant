@@ -8,6 +8,7 @@ class UserBase(BaseModel):
     prenom: str
     email: EmailStr
     telephone: Optional[str] = None
+    accepts_notifications: bool = True
 
 class UserCreate(UserBase):
     pass
@@ -52,6 +53,7 @@ class UserRegistrationCreate(BaseModel):
     prenom: str
     email: EmailStr
     telephone: Optional[str] = None
+    accepts_notifications: Optional[bool] = True
     session_id: int
 
 class RegistrationResponse(BaseModel):
@@ -59,6 +61,29 @@ class RegistrationResponse(BaseModel):
     user_id: int
     session_id: int
     created_at: datetime
+    user: Optional[UserResponse] = None
+    session: Optional[SessionResponse] = None
+
+    class Config:
+        from_attributes = True
+
+
+# --- NOTIFICATION SCHEMAS ---
+class NotificationBase(BaseModel):
+    user_id: int
+    session_id: int
+    sent_at: Optional[datetime] = None
+    status: str = "pending"
+
+class NotificationCreate(NotificationBase):
+    pass
+
+class NotificationUpdate(BaseModel):
+    status: Optional[str] = None
+    sent_at: Optional[datetime] = None
+
+class NotificationResponse(NotificationBase):
+    id: int
     user: Optional[UserResponse] = None
     session: Optional[SessionResponse] = None
 
