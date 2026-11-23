@@ -9,6 +9,7 @@ import inspect
 import sys
 import importlib
 import asyncio
+import re
 from email.message import EmailMessage
 from email.utils import formataddr
 from pathlib import Path
@@ -38,6 +39,7 @@ def get_smtp_config(config: Optional[dict] = None) -> dict:
       - SMTP_USE_SSL : True pour SSL direct (port 465)
       - SMTP_USE_TLS : True pour STARTTLS (port 587)
       - SMTP_TIMEOUT : Délai d'attente réseau en secondes (défaut : 30)
+      - SMTP_UNSUBSCRIBE : Lien de désinscription inséré dans {{unsubscribe}} (défaut : mailto:<SMTP_FROM>)
     """
     cfg = config or {}
 
@@ -120,6 +122,12 @@ def get_smtp_config(config: Optional[dict] = None) -> dict:
     except (ValueError, TypeError):
         timeout = 30.0
 
+    unsubscribe = (
+        cfg.get("unsubscribe")
+        or os.getenv("SMTP_UNSUBSCRIBE")
+        or (f"mailto:{from_email}" if from_email else "")
+    )
+
     return {
         "server": server,
         "port": port,
@@ -130,6 +138,7 @@ def get_smtp_config(config: Optional[dict] = None) -> dict:
         "use_ssl": use_ssl,
         "use_tls": use_tls,
         "timeout": timeout,
+        "unsubscribe": unsubscribe,
     }
 
 
@@ -198,10 +207,24 @@ def send_mail(
         msg["To"] = ", ".join(recipients)
 
         # Contenu texte brut obligatoire
+        if text_content and "{{" in text_content:
+            unsubscribe_link = (
+                smtp_cfg.get("unsubscribe")
+                or os.getenv("SMTP_UNSUBSCRIBE")
+                or f"mailto:{from_email}"
+            )
+            text_content = re.sub(r"\{\{unsubscribe\}\}", unsubscribe_link, text_content)
+
         msg.set_content(text_content or "")
 
         # Version HTML alternative si fournie
         if html_content:
+            unsubscribe_link = (
+                smtp_cfg.get("unsubscribe")
+                or os.getenv("SMTP_UNSUBSCRIBE")
+                or f"mailto:{from_email}"
+            )
+            html_content = re.sub(r"\{\{unsubscribe\}\}", unsubscribe_link, html_content)
             msg.add_alternative(html_content, subtype="html")
 
         # Pièces jointes éventuelles
@@ -292,7 +315,10 @@ def send_test_mail(
         "Ceci est un e-mail de test envoyé via le module mail_notification.\n"
         "Si vous recevez ce message, votre configuration SMTP fonctionne correctement !\n\n"
         "Cordialement,\n"
-        "L'équipe Atelier Modèle Vivant"
+        "L'équipe Atelier Modèle Vivant\n"
+        "\n"
+        "    Cet e-mail a été envoyé par l'Atelier Blanc.\n"
+        "    Cliquer ici pour ne plus recevoir nos e-mails: {{unsubscribe}}\n"
     )
 
     html_content = (
@@ -321,6 +347,14 @@ def send_test_mail(
         "      <p style='margin-bottom: 0;'>Cordialement,<br><em>L'équipe Atelier Modèle Vivant</em></p>\n"
         "    </div>\n"
         "  </div>\n"
+        "<div style='background-color: #f8f9fa; padding: 25px; text-align: center; font-family: Arial, sans-serif; font-size: 12px; color: #6c757d; border-top: 1px solid #eeeeee; max-width: 600px; margin: 0 auto; box-sizing: border-box;'>\n"
+        "    <div style='margin: 0; padding: 0;'>Cet e-mail a été envoyé par l'Atelier Blanc.</div>\n"
+        "    <!-- Votre bloc de désinscription Brevo -->\n"
+        "    <div style='margin: 8px 0 0 0; padding: 0; font-size: 11px;'>\n"
+        "        Pour ne plus recevoir nos e-mails, \n"
+        "        <a href='{{unsubscribe}}' target='_blank' style='color: #007bff; text-decoration: none; font-weight: bold;'>cliquez ici pour vous désabonner</a>.\n"
+        "    </div>\n"
+        "</div>\n"
         "</body>\n"
         "</html>"
     )
