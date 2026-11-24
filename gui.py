@@ -81,6 +81,17 @@ async def flet_main(page: ft.Page):
     page.padding = 12
     page.scroll = ft.ScrollMode.AUTO
 
+    # Définir la langue principale de la page en français
+    page.locale_string = "fr_FR"
+    
+    # Paramétrage de la langue
+    page.locale_configuration = ft.LocaleConfiguration(
+        supported_locales=[
+            ft.Locale("fr", "FR"),  # Ajoute le français à la liste des langues supportées
+        ],
+        current_locale=ft.Locale("fr", "FR")  # Force l'affichage immédiat en français
+    )
+
     # Variable pour mémoriser le vrai numéro de téléphone lors de l'auto-complétion
     real_telephone = [None]
 
@@ -108,7 +119,7 @@ async def flet_main(page: ft.Page):
         width=350,
         options=[],
         filled=True,
-        bgcolor=ft.Colors.GREY_100,
+        bgcolor=ft.Colors.GREY_200,
     )
 
     # Message feedback
@@ -250,7 +261,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_date.value = ""
                 txt_admin_capacity.value = "10"
                 btn_admin_delete.disabled = True
-                btn_admin_save.text = "Ajouter"
+                btn_admin_save.content = "Ajouter"
             elif dd_admin_sessions.value and dd_admin_sessions.value != NEW_SESSION_KEY:
                 curr_sess = next((s for s in sessions if str(s.id) == dd_admin_sessions.value), None)
                 if curr_sess:
@@ -258,7 +269,7 @@ async def flet_main(page: ft.Page):
                     txt_admin_date.value = curr_sess.date.strftime("%d/%m/%Y") if curr_sess.date else ""
                     txt_admin_capacity.value = str(curr_sess.capacity) if curr_sess.capacity is not None else "10"
                     btn_admin_delete.disabled = False
-                    btn_admin_save.text = "Mettre à jour"
+                    btn_admin_save.content = "Sauver"
 
             # Rebuild tabs if session list changed
             existing_tabs_keys = list(main_tables.keys())
@@ -532,14 +543,17 @@ async def flet_main(page: ft.Page):
 
     # DatePicker pour la saisie de date dans le formulaire admin
     def on_date_picked(e):
-        if date_picker.value:
-            txt_admin_date.value = date_picker.value.strftime("%d/%m/%Y")
+        dt_utc = e.control.value  # Reçoit la date UTC
+        if dt_utc is not None:
+            # Convertit vers le fuseau horaire local de l'utilisateur
+            local_date = dt_utc.astimezone().date()
+            txt_admin_date.value = local_date.strftime("%d/%m/%Y")
             page.update()
 
     date_picker = ft.DatePicker(
         on_change=on_date_picked,
-        first_date=datetime(2020, 1, 1),
-        last_date=datetime(2035, 12, 31),
+        first_date=datetime(2025, 1, 1),
+        last_date=datetime(2040, 12, 31),
         confirm_text="Valider",
         cancel_text="Annuler",
         help_text="Sélectionner la date de l'atelier"
@@ -575,7 +589,7 @@ async def flet_main(page: ft.Page):
             txt_admin_capacity.value = "10"
             date_picker.value = None
             btn_admin_delete.disabled = True
-            btn_admin_save.text = "Ajouter"
+            btn_admin_save.content = "Ajouter"
         else:
             db = SessionLocal()
             try:
@@ -586,14 +600,14 @@ async def flet_main(page: ft.Page):
                     txt_admin_capacity.value = str(sess.capacity) if sess.capacity is not None else "10"
                     date_picker.value = sess.date if sess.date else None
                     btn_admin_delete.disabled = False
-                    btn_admin_save.text = "Mettre à jour"
+                    btn_admin_save.content = "Sauver"
                 else:
                     txt_admin_atelier.value = ""
                     txt_admin_date.value = ""
                     txt_admin_capacity.value = "10"
                     date_picker.value = None
                     btn_admin_delete.disabled = True
-                    btn_admin_save.text = "Ajouter"
+                    btn_admin_save.content = "Ajouter"
             except (ValueError, Exception) as err:
                 logger.error(f"Erreur lors de la récupération de la session #{val}: {err}")
                 txt_admin_atelier.value = ""
@@ -601,7 +615,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_capacity.value = "10"
                 date_picker.value = None
                 btn_admin_delete.disabled = True
-                btn_admin_save.text = "Ajouter"
+                btn_admin_save.content = "Ajouter"
             finally:
                 db.close()
         page.update()
@@ -634,7 +648,7 @@ async def flet_main(page: ft.Page):
             txt_admin_date.value = ""
             txt_admin_capacity.value = "10"
             btn_admin_delete.disabled = True
-            btn_admin_save.text = "Ajouter"
+            btn_admin_save.content = "Ajouter"
         except Exception as ex:
             status_text.value = f"Erreur lors de la suppression : {ex}"
             status_text.color = ft.Colors.RED
@@ -715,7 +729,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_capacity.value = "10"
                 dd_admin_sessions.value = NEW_SESSION_KEY
                 btn_admin_delete.disabled = True
-                btn_admin_save.text = "Ajouter"
+                btn_admin_save.content = "Ajouter"
             else:
                 # Mise à jour d'une session existante
                 session_id = int(dd_admin_sessions.value)
@@ -913,10 +927,10 @@ async def flet_main(page: ft.Page):
                 f"      <h3 style='color: #2c3e50; margin-top: 0;'>Nouvelle session d'atelier</h3>\n"
                 f"      <p>Bonjour {recipient_name},</p>\n"
                 "      <p>Une session d'atelier de modèle vivant a été programmée :</p>\n"
-                "      <div style='background-color: #f8f9fa; border-left: 4px solid #3498db; padding: 12px 16px; margin: 20px 0;'>\n"
-                f"        <p style='margin: 4px 0;'><strong>Atelier :</strong> {task['atelier']}</p>\n"
-                f"        <p style='margin: 4px 0;'><strong>Date de l'atelier :</strong> {task['date_str']}</p>\n"
-                f"        <p style='margin: 4px 0;'><strong>Capacité :</strong> {task['capacity']} places</p>\n"
+                "      <div style='background-color: #e8f5e9; border-left: 4px solid #4caf50; padding: 12px 16px; margin: 20px 0;'>\n"
+                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Atelier :</strong> {task['atelier']}</p>\n" # color: #2e7d32
+                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Date de l'atelier :</strong> {task['date_str']}</p>\n"
+                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Capacité :</strong> {task['capacity']} places</p>\n"
                 "      </div>\n"
                 "      <div style='text-align: center; margin: 25px 0;'>\n"
                 f"        <a href='{site_url}' style='background-color: #2c3e50; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>S'inscrire à l'atelier</a>\n"
@@ -975,7 +989,7 @@ async def flet_main(page: ft.Page):
             return
 
         dlg_notify_content.value = (
-            f"Il y a actuellement {count} notification(s) en attente ('pending') ou en échec ('failed').\n\n"
+            f"Il y a actuellement {count} notification(s) en attente à envoyer.\n\n"
             f"Confirmez-vous l'envoi des e-mails de notification à tous les membres utilisateurs concernés ?"
         )
         if dlg_confirm_notify in page._dialogs.controls:
@@ -1067,7 +1081,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_date.value = ""
                 txt_admin_capacity.value = "10"
                 btn_admin_delete.disabled = True
-                btn_admin_save.text = "Ajouter"
+                btn_admin_save.content = "Ajouter"
 
                 # Forcer la reconstruction des colonnes et tables
                 main_tables.clear()

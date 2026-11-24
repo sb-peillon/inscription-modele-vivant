@@ -2,8 +2,10 @@
 
 Les modifications notables du projet sont documentées dans ce fichier.
 
-TODO: pb date US -EU ?  
-pb accumulation des mails qd modif contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj
+TODO:
+pb accumulation des mails qd modif contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
+qd on supprime qqn, le numéro affiché n'est pas cohérent pour un utilisateur (user_id ?)  
+la synchro entre plusieurs clients ne marche plus  
 
 # v0.5.0 - 2026-11-XX
 
@@ -11,6 +13,10 @@ pb accumulation des mails qd modif contenu d'une session. Pb ou pas pb en fin de
 * Switch to Flet v1.1.3 instead of very obsolete 0.19.0
 
 ---
+
+### Fixed
+* Calendrier en français
+* Switch automatique bouton session: Ajouter vs Mettre à jour
 
 # v0.4.1 - 2026-11-XX
 
