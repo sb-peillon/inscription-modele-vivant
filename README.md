@@ -6,7 +6,6 @@ Pour des raisons de souplesse et d'interactivité, FastAPI/Flet a été retenu.
 L'accès à la base SQLlite se fait par SQLAlchemy  
 Les notifications par email se font par SMTP via Brevo (alternatives: Brevo [fr], MailJet [fr] Resend [us]...)  
 
-Note: Flet v0.19.0 est utilisé et une version plus récente ne serait pas compatible -> big update à prévoir
 
 ## Features
 

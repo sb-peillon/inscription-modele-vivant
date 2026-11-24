@@ -1,5 +1,6 @@
 import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Security, Request, status
@@ -12,7 +13,7 @@ import models
 import schemas
 import crud
 from database import engine, get_db, SessionLocal
-import flet_fastapi
+import flet.fastapi as flet_fastapi
 from gui import flet_main
 from security import (
     security_logger,
@@ -166,10 +167,17 @@ def init_default_sessions():
 
 init_default_sessions()
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await flet_fastapi.app_manager.start()
+    yield
+    await flet_fastapi.app_manager.shutdown()
+
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface web Flet intégrée.",
-    version="0.4.0"
+    version="0.5.0",
+    lifespan=lifespan,
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod
 

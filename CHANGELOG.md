@@ -2,10 +2,17 @@
 
 Les modifications notables du projet sont documentées dans ce fichier.
 
-# v0.4.1 - 2026-11-XX
+TODO: pb date US -EU ?  
+pb accumulation des mails qd modif contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj
+
+# v0.5.0 - 2026-11-XX
 
 ### Added
-* TODO Ajout créneau horaire des sessions
+* Switch to Flet v1.1.3 instead of very obsolete 0.19.0
+
+---
+
+# v0.4.1 - 2026-11-XX
 
 ### Fixed
 * "Page is disconnected" issue
