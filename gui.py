@@ -261,7 +261,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_date.value = ""
                 txt_admin_capacity.value = "10"
                 btn_admin_delete.disabled = True
-                btn_admin_save.content = "Ajouter"
+                btn_admin_save.content = "Créer"
             elif dd_admin_sessions.value and dd_admin_sessions.value != NEW_SESSION_KEY:
                 curr_sess = next((s for s in sessions if str(s.id) == dd_admin_sessions.value), None)
                 if curr_sess:
@@ -589,7 +589,7 @@ async def flet_main(page: ft.Page):
             txt_admin_capacity.value = "10"
             date_picker.value = None
             btn_admin_delete.disabled = True
-            btn_admin_save.content = "Ajouter"
+            btn_admin_save.content = "Créer"
         else:
             db = SessionLocal()
             try:
@@ -607,7 +607,7 @@ async def flet_main(page: ft.Page):
                     txt_admin_capacity.value = "10"
                     date_picker.value = None
                     btn_admin_delete.disabled = True
-                    btn_admin_save.content = "Ajouter"
+                    btn_admin_save.content = "Créer"
             except (ValueError, Exception) as err:
                 logger.error(f"Erreur lors de la récupération de la session #{val}: {err}")
                 txt_admin_atelier.value = ""
@@ -615,7 +615,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_capacity.value = "10"
                 date_picker.value = None
                 btn_admin_delete.disabled = True
-                btn_admin_save.content = "Ajouter"
+                btn_admin_save.content = "Créer"
             finally:
                 db.close()
         page.update()
@@ -648,7 +648,7 @@ async def flet_main(page: ft.Page):
             txt_admin_date.value = ""
             txt_admin_capacity.value = "10"
             btn_admin_delete.disabled = True
-            btn_admin_save.content = "Ajouter"
+            btn_admin_save.content = "Créer"
         except Exception as ex:
             status_text.value = f"Erreur lors de la suppression : {ex}"
             status_text.color = ft.Colors.RED
@@ -729,7 +729,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_capacity.value = "10"
                 dd_admin_sessions.value = NEW_SESSION_KEY
                 btn_admin_delete.disabled = True
-                btn_admin_save.content = "Ajouter"
+                btn_admin_save.content = "Créer"
             else:
                 # Mise à jour d'une session existante
                 session_id = int(dd_admin_sessions.value)
@@ -792,7 +792,7 @@ async def flet_main(page: ft.Page):
             db.close()
 
     btn_admin_save = ft.Button(
-        "Ajouter",
+        "Créer",
         icon=ft.Icons.SAVE,
         color=ft.Colors.WHITE,
         bgcolor=ft.Colors.BLUE_800,
@@ -1081,7 +1081,7 @@ async def flet_main(page: ft.Page):
                 txt_admin_date.value = ""
                 txt_admin_capacity.value = "10"
                 btn_admin_delete.disabled = True
-                btn_admin_save.content = "Ajouter"
+                btn_admin_save.content = "Créer"
 
                 # Forcer la reconstruction des colonnes et tables
                 main_tables.clear()
@@ -1223,22 +1223,21 @@ async def flet_main(page: ft.Page):
     # Synchronisation temps réel multi-clients
     async def on_broadcast(message):
         if message == "refresh":
-            # Si la session est déconnectée, se désabonner et ignorer l'actualisation
-            if getattr(page, "connection", None) is None:
-                try:
-                    page.pubsub.unsubscribe_all()
-                except Exception:
-                    pass
+            try:
+                sess = getattr(page, "session", None)
+                if sess is None or sess.connection is None:
+                    return
+            except Exception:
                 return
             try:
                 await load_data()
                 page.update()
-            except Exception:
-                pass
+            except Exception as ex:
+                logger.error(f"Erreur lors de l'actualisation pubsub : {ex}")
 
     page.pubsub.subscribe(on_broadcast)
 
-    # Désabonnement immédiat du pubsub lorsque la page se déconnecte (onglet fermé / rechargé)
+    # Gestion de la déconnexion et reconnexion éventuelle de la page
     def page_disconnect(e):
         try:
             page.pubsub.unsubscribe_all()
@@ -1246,3 +1245,13 @@ async def flet_main(page: ft.Page):
             pass
 
     page.on_disconnect = page_disconnect
+
+    async def page_connect(e):
+        try:
+            page.pubsub.subscribe(on_broadcast)
+            await load_data()
+            page.update()
+        except Exception:
+            pass
+
+    page.on_connect = page_connect
