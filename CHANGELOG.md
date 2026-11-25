@@ -3,22 +3,25 @@
 Les modifications notables du projet sont documentées dans ce fichier.
 
 TODO:
-pb accumulation des mails qd modif contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
+pb accumulation des mails qd modif du contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
 qd on supprime qqn, le numéro affiché n'est pas cohérent pour un utilisateur (user_id ?)  
-la synchro entre plusieurs clients ne marche plus  
 
-# v0.5.0 - 2026-11-XX
+# v0.5.0 - 2026-11-25
 
 ### Added
 * Switch to Flet v1.1.3 instead of very obsolete 0.19.0
 
----
+### Changed
+* Le bouton "Supprimer" a été changé en Icone pour tenir dans la largeur d'un écran de Mobile
+* Pression longue nécessaire pou supprimer un inscrit
 
 ### Fixed
 * Calendrier en français
-* Switch automatique bouton session: Ajouter vs Mettre à jour
+* Switch automatique bouton session: Créer vs Mettre à jour
 
-# v0.4.1 - 2026-11-XX
+---
+
+# v0.4.1 - 2026-11-23
 
 ### Fixed
 * "Page is disconnected" issue

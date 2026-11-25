@@ -372,7 +372,7 @@ async def flet_main(page: ft.Page):
                                     icon=ft.Icons.DELETE,
                                     icon_color=ft.Colors.RED_400,
                                     tooltip="Supprimer l'inscription",
-                                    on_click=make_delete_handler(reg.id)
+                                    on_long_press=make_delete_handler(reg.id)
                                 )
                     )
                         )
@@ -399,7 +399,7 @@ async def flet_main(page: ft.Page):
                                     icon=ft.Icons.DELETE,
                                     icon_color=ft.Colors.RED_400,
                                     tooltip="Supprimer de la liste d'attente",
-                                    on_click=make_delete_handler(reg.id)
+                                    on_long_press=make_delete_handler(reg.id)
                                 )
                     )
                         )
@@ -1005,18 +1005,22 @@ async def flet_main(page: ft.Page):
         on_click=admin_notify_click,
     )
 
-    btn_admin_delete = ft.Button(
-        "Supprimer",
+    btn_admin_delete = ft.IconButton(
+        # "Supprimer",
         icon=ft.Icons.DELETE_FOREVER,
-        color={
-            ft.ControlState.DEFAULT: ft.Colors.WHITE,
-            ft.ControlState.DISABLED: ft.Colors.GREY_600,
-        },
-        bgcolor={
-            ft.ControlState.DEFAULT: ft.Colors.RED_700,
-            ft.ControlState.DISABLED: ft.Colors.GREY_300,
-        },
-        height=45,
+        style=ft.ButtonStyle(
+            # Gère la couleur de l'icône selon l'état
+            color={
+                ft.ControlState.DEFAULT: ft.Colors.WHITE,
+                ft.ControlState.DISABLED: ft.Colors.GREY_600,
+            },
+            # Gère la couleur de fond selon l'état
+            bgcolor={
+                ft.ControlState.DEFAULT: ft.Colors.RED_700,
+                ft.ControlState.DISABLED: ft.Colors.GREY_300,
+            },
+        ),
+        # icon_size=45,
         on_click=admin_delete_click,
         disabled=True,
     )
