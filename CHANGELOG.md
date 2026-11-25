@@ -6,6 +6,47 @@ TODO:
 pb accumulation des mails qd modif du contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
 qd on supprime qqn, le numéro affiché n'est pas cohérent pour un utilisateur (user_id ?)  
 
+Exceptions à la déconnexion d'un client web desktop -> bug Flet 1.1.3 ?
+Workaround blocage GUI quand websocket déconnectée (mobiel passe en veille) et qu'un email existant était saisi -> source exacte non trouvée. Lien avec initialisation SQL ?
+
+Dans le fichier :  
+`.venv/lib/python3.13/site-packages/flet_web/fastapi/flet_app.py`
+
+Repèrer la méthode handle() et remplacer :
+
+```python
+await self.__receive_loop()
+await send_loop_task
+# disconnect this connection from a session
+await app_manager.disconnect_session(
+        self.__get_unique_session_id(self.__session.id),
+        self.__session_timeout_seconds,
+)
+```
+
+par :
+
+```python
+await self.__receive_loop()
+try:
+    await send_loop_task
+except WebSocketDisconnect:
+    logger.debug("WebSocket closed during send")
+# disconnect this connection from a session
+if self.__session:
+    await app_manager.disconnect_session( 
+        self.__get_unique_session_id(self.__session.id),
+        self.__session_timeout_seconds,
+    )
+```
+
+# v0.5.1 - 2026-11-25
+
+### Fixed
+* Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi
+
+---
+
 # v0.5.0 - 2026-11-25
 
 ### Added

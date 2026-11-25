@@ -81,6 +81,9 @@ async def flet_main(page: ft.Page):
     page.padding = 12
     page.scroll = ft.ScrollMode.AUTO
 
+    ip = page.client_ip or "127.0.0.1"
+    security_logger.info(f"[CONNEXION] Client connecté : (IP: {ip} - session {page.session.id})")
+
     # Définir la langue principale de la page en français
     page.locale_string = "fr_FR"
     
@@ -129,7 +132,8 @@ async def flet_main(page: ft.Page):
     autocompleted_email = [None]
 
     # Auto-complétion dès que l'adresse email est saisie ou modifiée
-    async def email_changed(e):
+    # TODO must not access database inside
+    def on_email_changed(e):
         email_val = (txt_email.value or "").strip().lower()
         if "@" in email_val and "." in email_val:
             db = SessionLocal()
@@ -170,8 +174,8 @@ async def flet_main(page: ft.Page):
                 autocompleted_email[0] = None
                 page.update()
 
-    txt_email.on_change = email_changed
-    txt_email.on_blur = email_changed
+    txt_email.on_change = on_email_changed
+    txt_email.on_submit = on_email_changed
 
     # Dictionnaires pour stocker les tables principales et d'attente par session_id
     main_tables = {}
@@ -222,12 +226,18 @@ async def flet_main(page: ft.Page):
         )
 
     async def load_data():
+        """
+        Load data from database
+        Update content of Flet widgets from database (also reallocate for table contents)
+        """
+        txt_email.on_change = None # to prevent a deadlock
         db = SessionLocal()
         try:
+            # Read all atelier sessions and keep only non-past ones
             all_sessions = crud.get_sessions(db)
             sessions = [s for s in all_sessions if is_session_not_past(s)]
             
-            # Update dropdown options if needed
+            # Update user dropdown menu content
             dd_options = []
             for s in sessions:
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
@@ -255,6 +265,7 @@ async def flet_main(page: ft.Page):
                 admin_opts.append(ft.dropdown.Option(key=str(s.id), text=f"{s.atelier}{date_lbl}"))
             dd_admin_sessions.options = admin_opts
 
+            # Fill in other widgets according to session content
             if dd_admin_sessions.value and not any(opt.key == dd_admin_sessions.value for opt in admin_opts):
                 dd_admin_sessions.value = NEW_SESSION_KEY
                 txt_admin_atelier.value = ""
@@ -271,7 +282,7 @@ async def flet_main(page: ft.Page):
                     btn_admin_delete.disabled = False
                     btn_admin_save.content = "Sauver"
 
-            # Rebuild tabs if session list changed
+            # Rebuild tabs with user registrations if session list changed
             existing_tabs_keys = list(main_tables.keys())
             current_session_ids = [s.id for s in sessions]
 
@@ -338,7 +349,7 @@ async def flet_main(page: ft.Page):
                 main_regs = regs[:capacity]
                 wait_regs = regs[capacity:]
 
-                def make_delete_handler(r_id):
+                def on_make_delete_handler(r_id):
                     async def delete_click(e):
                         db_del = SessionLocal()
                         try:
@@ -372,7 +383,7 @@ async def flet_main(page: ft.Page):
                                     icon=ft.Icons.DELETE,
                                     icon_color=ft.Colors.RED_400,
                                     tooltip="Supprimer l'inscription",
-                                    on_long_press=make_delete_handler(reg.id)
+                                    on_long_press=on_make_delete_handler(reg.id)
                                 )
                     )
                         )
@@ -399,7 +410,7 @@ async def flet_main(page: ft.Page):
                                     icon=ft.Icons.DELETE,
                                     icon_color=ft.Colors.RED_400,
                                     tooltip="Supprimer de la liste d'attente",
-                                    on_long_press=make_delete_handler(reg.id)
+                                    on_long_press=on_make_delete_handler(reg.id)
                                 )
                     )
                         )
@@ -420,8 +431,10 @@ async def flet_main(page: ft.Page):
 
         finally:
             db.close()
+            txt_email.on_change = on_email_changed
 
-    async def submit_click(e):
+
+    async def on_submit_click(e): # bouton S'inscrire
         if not txt_email.value or not txt_prenom.value or not txt_nom.value:
             status_text.value = "Veuillez remplir tous les champs obligatoires (*)."
             status_text.color = ft.Colors.RED
@@ -508,7 +521,7 @@ async def flet_main(page: ft.Page):
     btn_submit = ft.Button(
         "S'inscrire",
         icon=ft.Icons.APP_REGISTRATION,
-        on_click=submit_click,
+        on_click=on_submit_click,
         color=ft.Colors.WHITE,
         bgcolor=ft.Colors.BLUE_800,
         height=45,
@@ -581,7 +594,7 @@ async def flet_main(page: ft.Page):
         )
     )
 
-    async def on_admin_session_changed(e):
+    def on_admin_session_changed(e):
         val = dd_admin_sessions.value
         if not val or val == NEW_SESSION_KEY:
             txt_admin_atelier.value = ""
@@ -625,10 +638,10 @@ async def flet_main(page: ft.Page):
     # Dialogue de confirmation pour la suppression de session
     dlg_confirm_content = ft.Text("", size=14)
 
-    def cancel_delete(e):
+    def on_cancel_delete(e):
         page.pop_dialog()
 
-    async def confirm_delete_session(e):
+    async def on_confirm_delete_session(e):
         page.pop_dialog()
         if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
             page.update()
@@ -667,18 +680,18 @@ async def flet_main(page: ft.Page):
         ], spacing=10),
         content=dlg_confirm_content,
         actions=[
-            ft.TextButton("Annuler", on_click=cancel_delete),
+            ft.TextButton("Annuler", on_click=on_cancel_delete),
             ft.Button(
                 "Supprimer définitivement",
                 color=ft.Colors.WHITE,
                 bgcolor=ft.Colors.RED_700,
-                on_click=confirm_delete_session,
+                on_click=on_confirm_delete_session,
             ),
         ],
         actions_alignment=ft.MainAxisAlignment.END,
     )
 
-    async def admin_save_click(e):
+    async def on_admin_save_click(e):
         atelier_val = (txt_admin_atelier.value or "").strip()
         if not atelier_val:
             status_text.value = "Veuillez renseigner le nom de l'atelier (*)."
@@ -760,7 +773,7 @@ async def flet_main(page: ft.Page):
         page.update()
         page.pubsub.send_others("refresh")
 
-    async def admin_delete_click(e):
+    def admin_delete_click(e):
         if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
             status_text.value = "Veuillez sélectionner une session existante à supprimer."
             status_text.color = ft.Colors.RED
@@ -797,16 +810,16 @@ async def flet_main(page: ft.Page):
         color=ft.Colors.WHITE,
         bgcolor=ft.Colors.BLUE_800,
         height=45,
-        on_click=admin_save_click,
+        on_click=on_admin_save_click,
     )
 
     # Dialogue de confirmation pour l'envoi des notifications
     dlg_notify_content = ft.Text("", size=14)
 
-    def cancel_notify(e):
+    def on_cancel_notify(e):
         page.pop_dialog()
 
-    async def confirm_send_notifications(e):
+    def confirm_send_notifications(e):
         page.pop_dialog()
         db = SessionLocal()
         try:
@@ -963,7 +976,7 @@ async def flet_main(page: ft.Page):
         ], spacing=10),
         content=dlg_notify_content,
         actions=[
-            ft.TextButton("Annuler", on_click=cancel_notify),
+            ft.TextButton("Annuler", on_click=on_cancel_notify),
             ft.Button(
                 "Envoyer les notifications",
                 color=ft.Colors.WHITE,
@@ -974,7 +987,7 @@ async def flet_main(page: ft.Page):
         actions_alignment=ft.MainAxisAlignment.END,
     )
 
-    async def admin_notify_click(e):
+    def admin_notify_click(e):
         db = SessionLocal()
         try:
             notifs = crud.get_pending_or_failed_notifications(db)
@@ -1243,17 +1256,56 @@ async def flet_main(page: ft.Page):
 
     # Gestion de la déconnexion et reconnexion éventuelle de la page
     def page_disconnect(e):
+        # on_disconnect ne signifie pas nécessairement que la session est détruite.
+        # Flet conserve la session pendant un délai configurable afin de permettre une reconnexion.
+        # 'on_close' intervient lorsque cette session expire.
         try:
             page.pubsub.unsubscribe_all()
         except Exception:
             pass
 
+        try:
+            ip = page.client_ip or "127.0.0.1"
+            client_parts = []
+            nom_complet = f"{(txt_prenom.value or '').strip()} {(txt_nom.value or '').strip()}".strip()
+            if nom_complet:
+                client_parts.append(nom_complet)
+            email_val = (txt_email.value or "").strip()
+            if email_val and "@" in email_val:
+                client_parts.append(f"<{email_val}>")
+            if is_admin[0]:
+                client_parts.append("[Mode Administrateur]")
+
+            identite = " ".join(client_parts) if client_parts else "Visiteur anonyme"
+            security_logger.info(f"[DÉCONNEXION] Client déconnecté : {identite} (IP: {ip} - session {page.session.id})")
+        except Exception:
+            pass
+
+        # Reset form inputs
+        # TODO Prevents GUI blocking issue (unknown cause)
+        # blocking appears when existing email is filled-in
+        # or issue with txt_email.on_change ?
+        # These lines don't work if placed in page_connect()
+        txt_email.value = ""
+        txt_prenom.value = ""
+        txt_nom.value = ""
+        txt_tel.value = ""
+        dd_session.value = None
+        real_telephone[0] = None
+        status_text.value = ""
+        autocompleted_email[0] = None
+
     page.on_disconnect = page_disconnect
 
     async def page_connect(e):
+        # Reconnexion d'un client à une session existante
+        # 'main(page)' est n'appelé que lors de la création initiale de la session
         try:
-            page.pubsub.subscribe(on_broadcast)
+            ip = page.client_ip or "127.0.0.1"
+            security_logger.info(f"[RECONNEXION] Client reconnecté : (IP: {ip} - session {page.session.id})")
+
             await load_data()
+            page.pubsub.subscribe(on_broadcast)
             page.update()
         except Exception:
             pass
