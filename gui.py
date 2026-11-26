@@ -182,6 +182,7 @@ async def flet_main(page: ft.Page):
     main_tables = {}
     wait_tables = {}
     wait_containers = {}
+    tab_scroll_cols = {}
 
     # État booléen du mode administrateur
     is_admin = [False]
@@ -235,7 +236,7 @@ async def flet_main(page: ft.Page):
             rows=[]
         )
 
-    async def load_data(selected_session_id: Optional[int] = None):
+    async def load_data(selected_session_id: Optional[int] = None, highlight_reg_id: Optional[int] = None):
         """
         Load data from database
         Update content of Flet widgets from database (also reallocate for table contents)
@@ -300,6 +301,7 @@ async def flet_main(page: ft.Page):
                 main_tables.clear()
                 wait_tables.clear()
                 wait_containers.clear()
+                tab_scroll_cols.clear()
                 tab_bar.tabs.clear()
                 tab_bar_view.controls.clear()
 
@@ -318,16 +320,19 @@ async def flet_main(page: ft.Page):
                     ], visible=False, spacing=10)
                     wait_containers[sess.id] = wait_box
 
+                    tab_scroll_col = ft.Column([
+                        ft.Row([
+                            ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.GREEN_700, size=20),
+                            ft.Text("Inscrits confirmés (Places principales)", weight=ft.FontWeight.BOLD, size=16, color=ft.Colors.GREEN_900),
+                        ], spacing=8),
+                        ft.Row([tbl_main], scroll=ft.ScrollMode.AUTO),
+                        ft.Divider(height=20),
+                        wait_box
+                    ], scroll=ft.ScrollMode.AUTO)
+                    tab_scroll_cols[sess.id] = tab_scroll_col
+
                     tab_content = ft.Container(
-                        content=ft.Column([
-                            ft.Row([
-                                ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.GREEN_700, size=20),
-                                ft.Text("Inscrits confirmés (Places principales)", weight=ft.FontWeight.BOLD, size=16, color=ft.Colors.GREEN_900),
-                            ], spacing=8),
-                            ft.Row([tbl_main], scroll=ft.ScrollMode.AUTO),
-                            ft.Divider(height=20),
-                            wait_box
-                        ], scroll=ft.ScrollMode.AUTO),
+                        content=tab_scroll_col,
                         padding=10
                     )
 
@@ -377,15 +382,20 @@ async def flet_main(page: ft.Page):
                 for idx, reg in enumerate(main_regs, start=1):
                     user = reg.user
                     date_str = format_local_datetime(reg.created_at)
+                    is_hl = (highlight_reg_id is not None and reg.id == highlight_reg_id)
+                    hl_color = ft.Colors.GREEN_100 if is_hl else None
+                    hl_weight = ft.FontWeight.BOLD if is_hl else ft.FontWeight.NORMAL
+                    hl_text_color = ft.Colors.GREEN_900 if is_hl else None
+
                     cells = [
-                        ft.DataCell(ft.Text(f"#{idx}")),
-                        ft.DataCell(ft.Text(user.nom if user else "-")),
-                        ft.DataCell(ft.Text(user.prenom if user else "-")),
+                        ft.DataCell(ft.Text(f"#{idx}", weight=hl_weight, color=hl_text_color)),
+                        ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
+                        ft.DataCell(ft.Text(user.prenom if user else "-", weight=hl_weight, color=hl_text_color)),
                     ]
                     if is_admin[0]:
                         cells.append(ft.DataCell(ft.Text(user.email if user else "-")))
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
-                    cells.append(ft.DataCell(ft.Text(date_str)))
+                    cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if is_admin[0]:
                         cells.append(
                             ft.DataCell(
@@ -397,22 +407,27 @@ async def flet_main(page: ft.Page):
                                 )
                     )
                         )
-                    row = ft.DataRow(cells=cells)
+                    row = ft.DataRow(cells=cells, color=hl_color)
                     main_tables[sess.id].rows.append(row)
 
                 # 2. Remplissage de la liste d'attente (email et téléphone affichés en mode admin uniquement)
                 for idx, reg in enumerate(wait_regs, start=1):
                     user = reg.user
                     date_str = format_local_datetime(reg.created_at)
+                    is_hl = (highlight_reg_id is not None and reg.id == highlight_reg_id)
+                    hl_color = ft.Colors.AMBER_100 if is_hl else None
+                    hl_weight = ft.FontWeight.BOLD if is_hl else ft.FontWeight.NORMAL
+                    hl_text_color = ft.Colors.ORANGE_900 if is_hl else None
+
                     cells = [
-                        ft.DataCell(ft.Text(f"Attente #{idx}", color=ft.Colors.ORANGE_800, weight=ft.FontWeight.BOLD)),
-                        ft.DataCell(ft.Text(user.nom if user else "-")),
-                        ft.DataCell(ft.Text(user.prenom if user else "-")),
+                        ft.DataCell(ft.Text(f"Attente #{idx}", color=ft.Colors.ORANGE_900 if is_hl else ft.Colors.ORANGE_800, weight=ft.FontWeight.BOLD)),
+                        ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
+                        ft.DataCell(ft.Text(user.prenom if user else "-", weight=hl_weight, color=hl_text_color)),
                     ]
                     if is_admin[0]:
                         cells.append(ft.DataCell(ft.Text(user.email if user else "-")))
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
-                    cells.append(ft.DataCell(ft.Text(date_str)))
+                    cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if is_admin[0]:
                         cells.append(
                             ft.DataCell(
@@ -424,7 +439,7 @@ async def flet_main(page: ft.Page):
                                 )
                     )
                         )
-                    row = ft.DataRow(cells=cells)
+                    row = ft.DataRow(cells=cells, color=hl_color)
                     wait_tables[sess.id].rows.append(row)
 
                 # Rendre visible ou cacher la section liste d'attente
@@ -464,6 +479,8 @@ async def flet_main(page: ft.Page):
             return
 
         successful_session_id = None
+        successful_reg_id = None
+        is_waitlist_reg = False
         db = SessionLocal()
         try:
             session_id = int(dd_session.value)
@@ -506,19 +523,22 @@ async def flet_main(page: ft.Page):
                 telephone=tel_to_save,
                 session_id=session_id
             )
-            crud.register_user_to_session(db, reg_schema)
+            new_reg = crud.register_user_to_session(db, reg_schema)
 
             # Vérifier si l'inscription est en liste principale ou liste d'attente
             regs = crud.get_registrations_by_session(db, session_id)
             if sess and len(regs) > sess.capacity:
+                is_waitlist_reg = True
                 attente_pos = len(regs) - sess.capacity
                 status_text.value = f"Atelier complet ({sess.capacity} places). {prenom_clean} est placé(e) en LISTE D'ATTENTE au rang #{attente_pos}."
                 status_text.color = ft.Colors.ORANGE_800
             else:
+                is_waitlist_reg = False
                 status_text.value = f"Inscription de {prenom_clean} confirmée avec succès !"
                 status_text.color = ft.Colors.GREEN_600
 
             successful_session_id = session_id
+            successful_reg_id = new_reg.id if new_reg else None
 
             # Reset form inputs
             txt_email.value = ""
@@ -535,9 +555,26 @@ async def flet_main(page: ft.Page):
         finally:
             db.close()
 
-        await load_data(selected_session_id=successful_session_id)
+        await load_data(selected_session_id=successful_session_id, highlight_reg_id=successful_reg_id)
         page.update()
         page.pubsub.send_others("refresh")
+
+        if successful_session_id is not None:
+            # Faire défiler la page pour afficher la section des inscrits
+            try:
+                await page.scroll_to(scroll_key="tables_section", duration=400)
+            except Exception:
+                try:
+                    await page.scroll_to(offset=-1, duration=400)
+                except Exception:
+                    pass
+
+            # Si l'inscription est en liste d'attente, faire défiler dans l'onglet vers la liste d'attente
+            if is_waitlist_reg and successful_session_id in tab_scroll_cols:
+                try:
+                    await tab_scroll_cols[successful_session_id].scroll_to(offset=-1, duration=300)
+                except Exception:
+                    pass
 
     btn_submit = ft.Button(
         "S'inscrire",
@@ -1125,6 +1162,7 @@ async def flet_main(page: ft.Page):
                 # Forcer la reconstruction des colonnes et tables
                 main_tables.clear()
                 wait_tables.clear()
+                tab_scroll_cols.clear()
                 tab_bar.tabs.clear()
                 tab_bar_view.controls.clear()
                 await load_data()
@@ -1175,6 +1213,7 @@ async def flet_main(page: ft.Page):
             # Forcer la reconstruction des colonnes et tables
             main_tables.clear()
             wait_tables.clear()
+            tab_scroll_cols.clear()
             tab_bar.tabs.clear()
             tab_bar_view.controls.clear()
             await load_data()
@@ -1247,7 +1286,7 @@ async def flet_main(page: ft.Page):
     tables_section = ft.Column([
         ft.Text("Inscrits par Atelier", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
         tabs_control
-    ], spacing=12)
+    ], spacing=12, key="tables_section")
 
     page.add(
         ft.Column([

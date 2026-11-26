@@ -13,7 +13,7 @@ Attention la modification des données d'une session (date, capacité...) empile
 Tables SQL:
 * users (données personnelles des inscrits)
 * sessions (date, type de session d'atelier, et nombre max de candidats)
-* registrations (inscription d'un user à une session)
+* registrations (inscription d'un utilisateur à une session)
 * notifications (envoi de mail pour informer des nouvelles sessions)
 
 Les utilisateurs sont identifiés par leur email, ce qui permet de préremplir automatiquement le formulaire pour un utilisateur déjà connu. L'interface est mise à jour en temps réel pour tous les utilisateurs connectés.  
