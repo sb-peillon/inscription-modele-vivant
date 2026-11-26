@@ -73,6 +73,12 @@ def is_session_not_past(s) -> bool:
         sess_date = s.date.date()
     return sess_date >= today
 
+def myupdate(page: ft.Page):
+    try:
+        page.update() 
+    except Exception as e:
+        print(f"page.update() : {e}")
+
 async def flet_main(page: ft.Page):
     loop = asyncio.get_running_loop()
     page._dialogs._parent = weakref.ref(page)
@@ -149,7 +155,7 @@ async def flet_main(page: ft.Page):
                     status_text.value = f"Utilisateur reconnu : {user.prenom} {user.nom}"
                     status_text.color = ft.Colors.BLUE_700
                     autocompleted_email[0] = email_val
-                    page.update()
+                    myupdate(page)
                     return
                 else:
                     # L'email est valide mais n'existe pas en base
@@ -160,7 +166,7 @@ async def flet_main(page: ft.Page):
                         real_telephone[0] = None
                         status_text.value = ""
                         autocompleted_email[0] = None
-                        page.update()
+                        myupdate(page)
                         return
             finally:
                 db.close()
@@ -173,7 +179,7 @@ async def flet_main(page: ft.Page):
                 real_telephone[0] = None
                 status_text.value = ""
                 autocompleted_email[0] = None
-                page.update()
+                myupdate(page)
 
     txt_email.on_change = on_email_changed
     txt_email.on_submit = on_email_changed
@@ -374,7 +380,7 @@ async def flet_main(page: ft.Page):
                         finally:
                             db_del.close()
                         await load_data()
-                        page.update()
+                        myupdate(page)
                         page.pubsub.send_others("refresh")
                     return delete_click
 
@@ -469,13 +475,13 @@ async def flet_main(page: ft.Page):
         if not txt_email.value or not txt_prenom.value or not txt_nom.value:
             status_text.value = "Veuillez remplir tous les champs obligatoires (*)."
             status_text.color = ft.Colors.RED
-            page.update()
+            myupdate(page)
             return
 
         if not dd_session.value:
             status_text.value = "Veuillez sélectionner une session d'atelier (*)."
             status_text.color = ft.Colors.RED
-            page.update()
+            myupdate(page)
             return
 
         target_session_id = None
@@ -562,7 +568,7 @@ async def flet_main(page: ft.Page):
             db.close()
 
         await load_data(selected_session_id=target_session_id, highlight_reg_id=target_reg_id)
-        page.update()
+        myupdate(page)
         if not is_existing and target_session_id is not None:
             page.pubsub.send_others("refresh")
 
@@ -626,7 +632,7 @@ async def flet_main(page: ft.Page):
             # Convertit vers le fuseau horaire local de l'utilisateur
             local_date = dt_utc.astimezone().date()
             txt_admin_date.value = local_date.strftime("%d/%m/%Y")
-            page.update()
+            myupdate(page)
 
     date_picker = ft.DatePicker(
         on_change=on_date_picked,
@@ -696,7 +702,7 @@ async def flet_main(page: ft.Page):
                 btn_admin_save.content = "Créer"
             finally:
                 db.close()
-        page.update()
+        myupdate(page)
 
     dd_admin_sessions.on_select = on_admin_session_changed
 
@@ -709,7 +715,7 @@ async def flet_main(page: ft.Page):
     async def on_confirm_delete_session(e):
         page.pop_dialog()
         if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
-            page.update()
+            myupdate(page)
             return
         session_id = int(dd_admin_sessions.value)
         db = SessionLocal()
@@ -734,7 +740,7 @@ async def flet_main(page: ft.Page):
             db.close()
 
         await load_data()
-        page.update()
+        myupdate(page)
         page.pubsub.send_others("refresh")
 
     dlg_confirm_delete = ft.AlertDialog(
@@ -761,7 +767,7 @@ async def flet_main(page: ft.Page):
         if not atelier_val:
             status_text.value = "Veuillez renseigner le nom de l'atelier (*)."
             status_text.color = ft.Colors.RED
-            page.update()
+            myupdate(page)
             return
 
         cap_str = (txt_admin_capacity.value or "").strip()
@@ -772,7 +778,7 @@ async def flet_main(page: ft.Page):
         except ValueError:
             status_text.value = "La capacité max doit être un nombre entier positif supérieur à 0."
             status_text.color = ft.Colors.RED
-            page.update()
+            myupdate(page)
             return
 
         date_val = None
@@ -783,9 +789,10 @@ async def flet_main(page: ft.Page):
             except ValueError:
                 status_text.value = "Format de date invalide. Utilisez le calendrier ou le format JJ/MM/AAAA."
                 status_text.color = ft.Colors.RED
-                page.update()
+                myupdate(page)
                 return
 
+        created_session_id = None
         db = SessionLocal()
         try:
             target_session_id = None
@@ -800,6 +807,7 @@ async def flet_main(page: ft.Page):
                     )
                 )
                 target_session_id = new_sess.id
+                created_session_id = new_sess.id
                 status_text.value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
                 status_text.color = ft.Colors.GREEN_700
                 txt_admin_atelier.value = ""
@@ -834,15 +842,24 @@ async def flet_main(page: ft.Page):
         finally:
             db.close()
 
-        await load_data()
-        page.update()
+        await load_data(selected_session_id=created_session_id)
+        myupdate(page)
         page.pubsub.send_others("refresh")
 
-    def admin_delete_click(e):
+        if created_session_id is not None:
+            try:
+                await page.scroll_to(scroll_key="tables_section", duration=400)
+            except Exception:
+                try:
+                    await page.scroll_to(offset=-1, duration=400)
+                except Exception:
+                    pass
+
+    def on_admin_delete_click(e):
         if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
             status_text.value = "Veuillez sélectionner une session existante à supprimer."
             status_text.color = ft.Colors.RED
-            page.update()
+            myupdate(page)
             return
 
         session_id = int(dd_admin_sessions.value)
@@ -852,7 +869,7 @@ async def flet_main(page: ft.Page):
             if not sess:
                 status_text.value = "Session introuvable."
                 status_text.color = ft.Colors.RED
-                page.update()
+                myupdate(page)
                 return
 
             regs = crud.get_registrations_by_session(db, session_id)
@@ -907,14 +924,14 @@ async def flet_main(page: ft.Page):
         if not mail_tasks:
             status_text.value = "Aucune notification valide à envoyer."
             status_text.color = ft.Colors.BLUE_700
-            page.update()
+            myupdate(page)
             return
 
         total_to_send = len(mail_tasks)
         status_text.value = f"Envoi des notifications en cours (0/{total_to_send})..."
         status_text.color = ft.Colors.BLUE_700
         btn_admin_notify.disabled = True
-        page.update()
+        myupdate(page)
 
         sent_count = [0]
         success_count = [0]
@@ -964,7 +981,7 @@ async def flet_main(page: ft.Page):
                                 f"Envoi des notifications terminé : {success_count[0]} envoyé(s), {failed_count[0]} échec(s)."
                             )
                             status_text.color = ft.Colors.ORANGE_800
-                    page.update()
+                    myupdate(page)
                 except Exception:
                     pass
 
@@ -1063,7 +1080,7 @@ async def flet_main(page: ft.Page):
         if count == 0:
             status_text.value = "Aucune notification en attente ou en échec à envoyer."
             status_text.color = ft.Colors.BLUE_700
-            page.update()
+            myupdate(page)
             return
 
         dlg_notify_content.value = (
@@ -1099,7 +1116,7 @@ async def flet_main(page: ft.Page):
             },
         ),
         # icon_size=45,
-        on_click=admin_delete_click,
+        on_click=on_admin_delete_click,
         disabled=True,
     )
  
@@ -1111,7 +1128,7 @@ async def flet_main(page: ft.Page):
         style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
     )
 
-    async def toggle_admin(e):
+    async def on_toggle_admin(e):
         if not is_admin[0]:
             client_ip = page.client_ip or "127.0.0.1"
             now = time.time()
@@ -1129,7 +1146,7 @@ async def flet_main(page: ft.Page):
                     f"Accès administrateur bloqué (IP {client_ip})."
                 )
                 status_text.color = ft.Colors.RED
-                page.update()
+                myupdate(page)
                 return
 
             # Si la période de pénalité est terminée, réinitialiser le compteur
@@ -1173,7 +1190,7 @@ async def flet_main(page: ft.Page):
                 tab_bar.tabs.clear()
                 tab_bar_view.controls.clear()
                 await load_data()
-                page.update()
+                myupdate(page)
             else:
                 current_fails = ip_data.get("failed_attempts", 0) + 1
                 if current_fails >= MAX_FAILED_ATTEMPTS:
@@ -1206,7 +1223,7 @@ async def flet_main(page: ft.Page):
                         f"Tentative {current_fails}/{MAX_FAILED_ATTEMPTS} avant blocage."
                     )
                     status_text.color = ft.Colors.RED
-                page.update()
+                myupdate(page)
         else:
             client_ip = page.client_ip or "127.0.0.1"
             security_logger.info(f"[ADMIN_AUTH] Déconnexion du mode admin depuis l'IP {client_ip}.")
@@ -1224,18 +1241,18 @@ async def flet_main(page: ft.Page):
             tab_bar.tabs.clear()
             tab_bar_view.controls.clear()
             await load_data()
-            page.update()
+            myupdate(page)
 
     btn_admin = ft.TextButton(
         content=admin_link,
         tooltip="Cliquer pour basculer en mode administrateur",
-        on_click=toggle_admin,
+        on_click=on_toggle_admin,
     )
 
     btn_admin_exit = ft.TextButton(
         content=admin_link_exit,
         tooltip="Cliquer pour quitter le mode administrateur",
-        on_click=toggle_admin,
+        on_click=on_toggle_admin,
     )
 
     actions_row = ft.Row(
@@ -1316,7 +1333,7 @@ async def flet_main(page: ft.Page):
                 return
             try:
                 await load_data()
-                page.update()
+                myupdate(page)
             except Exception as ex:
                 logger.error(f"Erreur lors de l'actualisation pubsub : {ex}")
 
@@ -1360,10 +1377,12 @@ async def flet_main(page: ft.Page):
         try:
             ip = page.client_ip or "127.0.0.1"
             security_logger.info(f"[RECONNEXION] Client reconnecté : (IP: {ip} - session {page.session.id})")
-
+            # page.overlay.clear() # Élimine les résidus de widgets masqués (popups, datepickers) qui bloquent souvent l'interface
+            # page.clean()
+            # page.add()
             await load_data()
             page.pubsub.subscribe(on_broadcast)
-            page.update()
+            myupdate(page)
         except Exception:
             pass
 

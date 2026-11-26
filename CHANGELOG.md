@@ -6,7 +6,32 @@ TODO:
 pb accumulation des mails qd modif du contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
 qd on supprime qqn, le numéro affiché n'est pas cohérent pour un utilisateur (user_id ?)  
 
-Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi -> source exacte non trouvée. Lien avec initialisation SQL ?
+Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi -> source exacte non trouvée. Lien avec initialisation SQL ? bloqie email saisie existe dasn la base. Weird
+```
+async def rafraichir_interface(page: ft.Page):
+    try:
+        if page.connected:
+            # En Flet 1.1, c'est bien la méthode classique utilisable en async
+            page.update() 
+    except Exception as e:
+        print(f"Le navigateur est probablement en veille : {e}")
+```
+
+```
+    # Drapeau de sécurité
+    page.autoriser_affichage = True
+
+    async def handle_lifecycle(e: ft.AppLifecycleStateChangeEvent):
+        if e.state in [ft.AppLifecycleState.HIDE, ft.AppLifecycleState.PAUSE]:
+            # L'écran s'éteint : on bloque immédiatement TOUS les updates futurs
+            page.autoriser_affichage = False
+        elif e.state == ft.AppLifecycleState.RESUME:
+            # Le téléphone se réveille : on réautorise et on rafraîchit brutalement
+            page.autoriser_affichage = True
+            await page.run_javascript_async("location.reload();")
+
+    page.on_app_lifecycle_state_change = handle_lifecycle
+```
 
 
 Exceptions à la déconnexion d'un client web desktop -> bug Flet 1.1.3 ?
@@ -45,8 +70,8 @@ if self.__session:
 # v0.5.1 - 2026-11-26
 
 ## Added
-* Sélection automatique de la bonne liste d'inscrits quand on s'enregistre à une session
-* Mise en évidence visuelle et défilement automatique vers la ligne du participant dans l'onglet lors d'une inscription (nouvelle ou déjà existante)
+* Sélection automatique du nouvel onglet et défilement lorsqu'un administrateur crée une session d'atelier
+* Sélection automatique de la bonne liste d'inscrits et défilement quand on s'enregistre à une session (inscription déjà existante ou pas)
 
 ### Changed
 * Inversion prénom et nom dans les tables pour cohérence avec formulaire
