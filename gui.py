@@ -11,6 +11,7 @@ from database import SessionLocal
 import crud
 import schemas
 import models
+from typing import Optional
 from mail_notification import send_mail_async
 from security import (
     security_logger,
@@ -185,6 +186,14 @@ async def flet_main(page: ft.Page):
     # État booléen du mode administrateur
     is_admin = [False]
 
+    def on_tabs_changed(e):
+        try:
+            # for the python server to know the current tab
+            # and thus to not change the current tab when a load_data() refreshes the display
+            tabs_control.selected_index = int(e.data)
+        except (ValueError, TypeError):
+            pass
+
     tab_bar = ft.TabBar(
         scrollable=True,
         tabs=[]
@@ -198,6 +207,7 @@ async def flet_main(page: ft.Page):
         selected_index=0,
         animation_duration=200,
         height=480,
+        on_change=on_tabs_changed, # for the python server to know the current tab
         content=ft.Column(
             controls=[
                 tab_bar,
@@ -225,7 +235,7 @@ async def flet_main(page: ft.Page):
             rows=[]
         )
 
-    async def load_data():
+    async def load_data(selected_session_id: Optional[int] = None):
         """
         Load data from database
         Update content of Flet widgets from database (also reallocate for table contents)
@@ -429,6 +439,12 @@ async def flet_main(page: ft.Page):
                 if i < len(tab_bar.tabs):
                     tab_bar.tabs[i].label = tab_label
 
+            # Sélection automatique de l'onglet si une session spécifique est demandée
+            if selected_session_id is not None:
+                idx = next((i for i, s in enumerate(sessions) if s.id == selected_session_id), None)
+                if idx is not None and 0 <= idx < len(sessions):
+                    tabs_control.selected_index = idx
+
         finally:
             db.close()
             txt_email.on_change = on_email_changed
@@ -447,6 +463,7 @@ async def flet_main(page: ft.Page):
             page.update()
             return
 
+        successful_session_id = None
         db = SessionLocal()
         try:
             session_id = int(dd_session.value)
@@ -501,6 +518,8 @@ async def flet_main(page: ft.Page):
                 status_text.value = f"Inscription de {prenom_clean} confirmée avec succès !"
                 status_text.color = ft.Colors.GREEN_600
 
+            successful_session_id = session_id
+
             # Reset form inputs
             txt_email.value = ""
             txt_prenom.value = ""
@@ -516,7 +535,7 @@ async def flet_main(page: ft.Page):
         finally:
             db.close()
 
-        await load_data()
+        await load_data(selected_session_id=successful_session_id)
         page.update()
         page.pubsub.send_others("refresh")
 

@@ -44,6 +44,9 @@ if self.__session:
 
 # v0.5.1 - 2026-11-26
 
+## Changed
+* Sélection automatique de la bonne liste d'inscrits quand on s'enregistre à une session
+
 ### Fixed
 * Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi
 * Bug DatePicker dans Docker qui doit paramétrer le fuseau horaire local avec TZ
