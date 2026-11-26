@@ -44,9 +44,12 @@ if self.__session:
 
 # v0.5.1 - 2026-11-26
 
-## Changed
+## Added
 * Sélection automatique de la bonne liste d'inscrits quand on s'enregistre à une session
 * Mise en évidence visuelle et défilement automatique vers la ligne du participant dans l'onglet lors d'une inscription (nouvelle ou déjà existante)
+
+### Changed
+* Inversion prénom et nom dans les tables pour cohérence avec formulaire
 
 ### Fixed
 * Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi

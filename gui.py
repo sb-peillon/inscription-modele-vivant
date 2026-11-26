@@ -221,8 +221,8 @@ async def flet_main(page: ft.Page):
     def create_table(is_waitlist=False):
         cols = [
             ft.DataColumn(ft.Text("Rang" if is_waitlist else "N°")),
-            ft.DataColumn(ft.Text("Nom")),
             ft.DataColumn(ft.Text("Prénom")),
+            ft.DataColumn(ft.Text("Nom")),
         ]
         if is_admin[0]:
             cols.append(ft.DataColumn(ft.Text("Email")))
@@ -389,8 +389,8 @@ async def flet_main(page: ft.Page):
 
                     cells = [
                         ft.DataCell(ft.Text(f"#{idx}", weight=hl_weight, color=hl_text_color)),
-                        ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
                         ft.DataCell(ft.Text(user.prenom if user else "-", weight=hl_weight, color=hl_text_color)),
+                        ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
                     ]
                     if is_admin[0]:
                         cells.append(ft.DataCell(ft.Text(user.email if user else "-")))
@@ -421,8 +421,8 @@ async def flet_main(page: ft.Page):
 
                     cells = [
                         ft.DataCell(ft.Text(f"Attente #{idx}", color=ft.Colors.ORANGE_900 if is_hl else ft.Colors.ORANGE_800, weight=ft.FontWeight.BOLD)),
-                        ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
                         ft.DataCell(ft.Text(user.prenom if user else "-", weight=hl_weight, color=hl_text_color)),
+                        ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
                     ]
                     if is_admin[0]:
                         cells.append(ft.DataCell(ft.Text(user.email if user else "-")))
@@ -1334,18 +1334,7 @@ async def flet_main(page: ft.Page):
 
         try:
             ip = page.client_ip or "127.0.0.1"
-            client_parts = []
-            nom_complet = f"{(txt_prenom.value or '').strip()} {(txt_nom.value or '').strip()}".strip()
-            if nom_complet:
-                client_parts.append(nom_complet)
-            email_val = (txt_email.value or "").strip()
-            if email_val and "@" in email_val:
-                client_parts.append(f"<{email_val}>")
-            if is_admin[0]:
-                client_parts.append("[Mode Administrateur]")
-
-            identite = " ".join(client_parts) if client_parts else "Visiteur anonyme"
-            security_logger.info(f"[DÉCONNEXION] Client déconnecté : {identite} (IP: {ip} - session {page.session.id})")
+            security_logger.info(f"[DÉCONNEXION] Client déconnecté : (IP: {ip} - session {page.session.id})")
         except Exception:
             pass
 
