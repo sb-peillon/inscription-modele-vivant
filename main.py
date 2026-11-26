@@ -169,6 +169,7 @@ init_default_sessions()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    print(f"{app.title} - version {app.version}")
     await flet_fastapi.app_manager.start()
     yield
     await flet_fastapi.app_manager.shutdown()
@@ -176,7 +177,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface Web Flet intégrée.",
-    version="0.5.0",
+    version="0.5.1",
     lifespan=lifespan,
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod

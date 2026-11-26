@@ -90,6 +90,9 @@ docker run -d \
   -p 8000:8000 \
   --restart unless-stopped \
   --env-file .env \
+  -e TZ=Europe/Paris
+  -v /etc/localtime:/etc/localtime:ro \
+  -v /etc/timezone:/etc/timezone:ro \
   image-ateliers
 # Check environment variables
 docker ps
@@ -120,6 +123,7 @@ docker run -d \
   -p 8000:8000 \
   --restart unless-stopped \
   --env-file .env \
+  -e TZ=Europe/Paris
   -v volume-ateliers:/app/data \
   --cap-drop=ALL \
   --security-opt=no-new-privileges \

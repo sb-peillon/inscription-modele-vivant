@@ -33,7 +33,9 @@ def create_user(db: Session, user: schemas.UserCreate):
     return db_user
 
 def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone: str = None, accepts_notifications: bool = True):
-    # On cherche par email ou par nom+prenom+email
+    # Met à jour les paramètres autres que l'email si différents
+
+    # On cherche par email uniquement
     db_user = get_user_by_email(db, email)
     if not db_user:
         db_user = models.User(
@@ -46,9 +48,19 @@ def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone
         db.add(db_user)
         db.commit()
         db.refresh(db_user)
+
     else:
-        # Met à jour le téléphone s'il a été renseigné
         updated = False
+
+        # Met à jour prénom et nom si différents
+        if prenom and db_user.prenom != prenom:
+            db_user.prenom = prenom
+            updated = True
+        if nom and db_user.nom != nom:
+            db_user.nom = nom
+            updated = True
+
+        # Met à jour le téléphone s'il a été renseigné
         if telephone and db_user.telephone != telephone:
             db_user.telephone = telephone
             updated = True
@@ -161,6 +173,7 @@ def is_user_registered_to_session(db: Session, email: str, session_id: int):
     ).first()
 
 def register_user_to_session(db: Session, data: schemas.UserRegistrationCreate):
+    # Met à jour prenom, nom, téléphone si différents de ceux associés à l'email
     user = get_or_create_user(
         db,
         nom=data.nom,

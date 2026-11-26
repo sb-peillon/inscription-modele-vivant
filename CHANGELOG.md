@@ -6,8 +6,10 @@ TODO:
 pb accumulation des mails qd modif du contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
 qd on supprime qqn, le numéro affiché n'est pas cohérent pour un utilisateur (user_id ?)  
 
+Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi -> source exacte non trouvée. Lien avec initialisation SQL ?
+
+
 Exceptions à la déconnexion d'un client web desktop -> bug Flet 1.1.3 ?
-Workaround blocage GUI quand websocket déconnectée (mobiel passe en veille) et qu'un email existant était saisi -> source exacte non trouvée. Lien avec initialisation SQL ?
 
 Dans le fichier :  
 `.venv/lib/python3.13/site-packages/flet_web/fastapi/flet_app.py`
@@ -40,10 +42,12 @@ if self.__session:
     )
 ```
 
-# v0.5.1 - 2026-11-25
+# v0.5.1 - 2026-11-26
 
 ### Fixed
 * Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi
+* Bug DatePicker dans Docker qui doit paramétrer le fuseau horaire local avec TZ
+* Possibilité de mettre à jour les noms, prénoms et téléphone d'un utilisateur existant
 
 ---
 

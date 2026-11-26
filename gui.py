@@ -508,6 +508,8 @@ async def flet_main(page: ft.Page):
             txt_tel.value = ""
             dd_session.value = None
             real_telephone[0] = None
+            autocompleted_email[0] = None
+
         except Exception as ex:
             status_text.value = f"Erreur lors de l'inscription : {ex}"
             status_text.color = ft.Colors.RED
@@ -1086,7 +1088,8 @@ async def flet_main(page: ft.Page):
                     f"[ADMIN_AUTH] Connexion admin RÉUSSIE depuis l'IP {client_ip}."
                 )
                 is_admin[0] = True
-                txt_email.value = ""
+                txt_email.value = "" # contain password
+                autocompleted_email[0] = None
                 status_text.value = "Mode administrateur activé."
                 status_text.color = ft.Colors.BLUE_800
 
