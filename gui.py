@@ -478,9 +478,10 @@ async def flet_main(page: ft.Page):
             page.update()
             return
 
-        successful_session_id = None
-        successful_reg_id = None
-        is_waitlist_reg = False
+        target_session_id = None
+        target_reg_id = None
+        target_is_waitlist = False
+        is_existing = False
         db = SessionLocal()
         try:
             session_id = int(dd_session.value)
@@ -499,55 +500,60 @@ async def flet_main(page: ft.Page):
                 if sess and pos and pos > sess.capacity:
                     rang_attente = pos - sess.capacity
                     status_text.value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}' (Liste d'attente #{rang_attente})."
+                    target_is_waitlist = True
                 elif pos:
                     status_text.value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}' (Place confirmée #{pos})."
+                    target_is_waitlist = False
                 else:
                     status_text.value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}'."
+                    target_is_waitlist = False
                 status_text.color = ft.Colors.ORANGE_800
-                page.update()
-                return
-
-            # Déterminer la valeur réelle du téléphone à enregistrer
-            tel_to_save = None
-            if txt_tel.value:
-                # Si le champ affiché contient des étoiles, on réutilise le vrai numéro mémorisé
-                if "*" in txt_tel.value and real_telephone[0]:
-                    tel_to_save = real_telephone[0]
-                else:
-                    tel_to_save = txt_tel.value.strip()
-
-            reg_schema = schemas.UserRegistrationCreate(
-                email=email_clean,
-                prenom=prenom_clean,
-                nom=nom_clean,
-                telephone=tel_to_save,
-                session_id=session_id
-            )
-            new_reg = crud.register_user_to_session(db, reg_schema)
-
-            # Vérifier si l'inscription est en liste principale ou liste d'attente
-            regs = crud.get_registrations_by_session(db, session_id)
-            if sess and len(regs) > sess.capacity:
-                is_waitlist_reg = True
-                attente_pos = len(regs) - sess.capacity
-                status_text.value = f"Atelier complet ({sess.capacity} places). {prenom_clean} est placé(e) en LISTE D'ATTENTE au rang #{attente_pos}."
-                status_text.color = ft.Colors.ORANGE_800
+                target_session_id = session_id
+                target_reg_id = existing_reg.id
+                is_existing = True
             else:
-                is_waitlist_reg = False
-                status_text.value = f"Inscription de {prenom_clean} confirmée avec succès !"
-                status_text.color = ft.Colors.GREEN_600
+                # Déterminer la valeur réelle du téléphone à enregistrer
+                tel_to_save = None
+                if txt_tel.value:
+                    # Si le champ affiché contient des étoiles, on réutilise le vrai numéro mémorisé
+                    if "*" in txt_tel.value and real_telephone[0]:
+                        tel_to_save = real_telephone[0]
+                    else:
+                        tel_to_save = txt_tel.value.strip()
 
-            successful_session_id = session_id
-            successful_reg_id = new_reg.id if new_reg else None
+                reg_schema = schemas.UserRegistrationCreate(
+                    email=email_clean,
+                    prenom=prenom_clean,
+                    nom=nom_clean,
+                    telephone=tel_to_save,
+                    session_id=session_id
+                )
+                new_reg = crud.register_user_to_session(db, reg_schema)
 
-            # Reset form inputs
-            txt_email.value = ""
-            txt_prenom.value = ""
-            txt_nom.value = ""
-            txt_tel.value = ""
-            dd_session.value = None
-            real_telephone[0] = None
-            autocompleted_email[0] = None
+                # Vérifier si l'inscription est en liste principale ou liste d'attente
+                regs = crud.get_registrations_by_session(db, session_id)
+                if sess and len(regs) > sess.capacity:
+                    target_is_waitlist = True
+                    attente_pos = len(regs) - sess.capacity
+                    status_text.value = f"Atelier complet ({sess.capacity} places). {prenom_clean} est placé(e) en LISTE D'ATTENTE au rang #{attente_pos}."
+                    status_text.color = ft.Colors.ORANGE_800
+                else:
+                    target_is_waitlist = False
+                    status_text.value = f"Inscription de {prenom_clean} confirmée avec succès !"
+                    status_text.color = ft.Colors.GREEN_600
+
+                target_session_id = session_id
+                target_reg_id = new_reg.id if new_reg else None
+                is_existing = False
+
+                # Reset form inputs
+                txt_email.value = ""
+                txt_prenom.value = ""
+                txt_nom.value = ""
+                txt_tel.value = ""
+                dd_session.value = None
+                real_telephone[0] = None
+                autocompleted_email[0] = None
 
         except Exception as ex:
             status_text.value = f"Erreur lors de l'inscription : {ex}"
@@ -555,11 +561,12 @@ async def flet_main(page: ft.Page):
         finally:
             db.close()
 
-        await load_data(selected_session_id=successful_session_id, highlight_reg_id=successful_reg_id)
+        await load_data(selected_session_id=target_session_id, highlight_reg_id=target_reg_id)
         page.update()
-        page.pubsub.send_others("refresh")
+        if not is_existing and target_session_id is not None:
+            page.pubsub.send_others("refresh")
 
-        if successful_session_id is not None:
+        if target_session_id is not None:
             # Faire défiler la page pour afficher la section des inscrits
             try:
                 await page.scroll_to(scroll_key="tables_section", duration=400)
@@ -570,9 +577,9 @@ async def flet_main(page: ft.Page):
                     pass
 
             # Si l'inscription est en liste d'attente, faire défiler dans l'onglet vers la liste d'attente
-            if is_waitlist_reg and successful_session_id in tab_scroll_cols:
+            if target_is_waitlist and target_session_id in tab_scroll_cols:
                 try:
-                    await tab_scroll_cols[successful_session_id].scroll_to(offset=-1, duration=300)
+                    await tab_scroll_cols[target_session_id].scroll_to(offset=-1, duration=300)
                 except Exception:
                     pass
 
