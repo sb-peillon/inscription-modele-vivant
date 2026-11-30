@@ -23,6 +23,7 @@ from security import (
 logger = logging.getLogger(__name__)
 
 NEW_SESSION_KEY = "<Nouvelle>"
+DEFAULT_CAPACITY = "10" # String
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -80,6 +81,12 @@ def myupdate(page: ft.Page):
         print(f"page.update() : {e}")
 
 async def flet_main(page: ft.Page):
+    ip = page.client_ip or "127.0.0.1"
+    security_logger.info(f"[CONNEXION] Client connecté : (IP: {ip} - session {page.session.id})")
+
+    ####################
+    # Page configuration
+    ####################
     loop = asyncio.get_running_loop()
     page._dialogs._parent = weakref.ref(page)
     page._overlay._parent = weakref.ref(page)
@@ -87,9 +94,6 @@ async def flet_main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 12
     page.scroll = ft.ScrollMode.AUTO
-
-    ip = page.client_ip or "127.0.0.1"
-    security_logger.info(f"[CONNEXION] Client connecté : (IP: {ip} - session {page.session.id})")
 
     # Définir la langue principale de la page en français
     page.locale_string = "fr_FR"
@@ -101,128 +105,129 @@ async def flet_main(page: ft.Page):
         ],
         current_locale=ft.Locale("fr", "FR")  # Force l'affichage immédiat en français
     )
-
-    # Variable pour mémoriser le vrai numéro de téléphone lors de l'auto-complétion
-    real_telephone = [None]
-
-    # Form fields : Email en tête, puis Prénom, puis Nom
-    txt_email = ft.TextField(
-        label="Adresse Email *",
-        width=350,
-        hint_text="Entrez votre email pour auto-compléter",
-        autofocus=True
-    )
-    txt_prenom = ft.TextField(label="Prénom *", width=350)
-    txt_nom = ft.TextField(label="Nom *", width=350)
-    txt_tel = ft.TextField(label="Téléphone", width=350)
     
+
+    ##########################
+    # reference state of forms
+    ##########################
+    state = {
+        "prenom": "",
+        "nom": "",
+        "tel": "",
+        "is_connected": True,
+    }
+    context_pool = {
+        # État booléen du mode administrateur
+        "is_admin": False,
+        # Suivi de l'email auto-complété
+        "autocompleted_email": None,
+        # Variable pour mémoriser le vrai numéro de téléphone lors de l'auto-complétion
+        "real_telephone": None,
+    }
+
+
+    #######################
+    # Widget reference pool
+    #######################
+
+    widget_pool = {
+        # Isolated widgets
+        "txt_email": None,
+        "txt_prenom": None,
+        "txt_nom": None,
+        "txt_tel": None,
+        "dd_session": None,
+
+        "tab_bar": None,
+        "tab_bar_view": None,
+        "tabs_control": None,
+        # Dictionnaires pour stocker les tables principales et d'attente par session_id
+        "main_tables": {},
+        "wait_tables": {},
+        "wait_containers": {},
+        "tab_scroll_cols": {},
+
+        "dd_admin_sessions": None,
+        "txt_admin_atelier": None,
+        "txt_admin_date": None,
+        "date_picker": None,
+        "txt_admin_capacity": None,
+        "dlg_confirm_content": None,
+        "dlg_confirm_delete": None,
+        "btn_admin_save": None,
+        "dlg_notify_content": None,
+        "dlg_confirm_notify": None,
+        "btn_admin_notify": None,
+        "btn_admin_delete": None,
+        "admin_link_exit": None,
+
+        # Compound widgets
+        "registration_form": None,
+        "admin_form": None,
+        "status_text": None, # Feedback message
+        "main_column": None,
+    }
+
+
     # Si l'utilisateur modifie manuellement le téléphone dans le formulaire
     def on_tel_changed(e):
-        if "*" not in (txt_tel.value or ""):
-            real_telephone[0] = txt_tel.value.strip() if txt_tel.value else None
+        if "*" not in (widget_pool["txt_tel"].value or ""):
+            context_pool["real_telephone"] = widget_pool["txt_tel"].value.strip() if widget_pool["txt_tel"].value else None
 
-    txt_tel.on_change = on_tel_changed
-    
-    dd_session = ft.Dropdown(
-        label="Session d'atelier *",
-        hint_text="Sélectionnez un atelier...",
-        width=350,
-        options=[],
-        filled=True,
-        bgcolor=ft.Colors.GREY_200,
-    )
-
-    # Message feedback
-    status_text = ft.Text(value="", color=ft.Colors.GREEN_700, weight=ft.FontWeight.BOLD)
-
-    # Suivi de l'email auto-complété
-    autocompleted_email = [None]
 
     # Auto-complétion dès que l'adresse email est saisie ou modifiée
-    # TODO must not access database inside
     def on_email_changed(e):
-        email_val = (txt_email.value or "").strip().lower()
-        if "@" in email_val and "." in email_val:
+        print("on_email_changed()", widget_pool["txt_email"].value)
+        email_val = (widget_pool["txt_email"].value or "").strip().lower()
+        if "@" in email_val and "." in email_val[email_val.index("@"):]:
             db = SessionLocal()
             try:
                 user = crud.get_user_by_email(db, email_val)
+                print("after crud.get_user_by_email)", user)
                 if user:
-                    txt_prenom.value = user.prenom or ""
-                    txt_nom.value = user.nom or ""
+                    widget_pool["txt_prenom"].value = user.prenom or ""
+                    widget_pool["txt_nom"].value = user.nom or ""
                     # Mémoriser le vrai numéro et n'afficher que le numéro masqué dans le formulaire
-                    real_telephone[0] = user.telephone
-                    txt_tel.value = mask_telephone(user.telephone)
-                    status_text.value = f"Utilisateur reconnu : {user.prenom} {user.nom}"
-                    status_text.color = ft.Colors.BLUE_700
-                    autocompleted_email[0] = email_val
+                    context_pool["real_telephone"] = user.telephone
+                    widget_pool["txt_tel"].value = mask_telephone(user.telephone)
+                    widget_pool["status_text"].value = f"Utilisateur reconnu : {user.prenom} {user.nom}"
+                    widget_pool["status_text"].color = ft.Colors.BLUE_700
+                    context_pool["autocompleted_email"] = email_val
                     myupdate(page)
                     return
                 else:
                     # L'email est valide mais n'existe pas en base
-                    if autocompleted_email[0] is not None:
-                        txt_prenom.value = ""
-                        txt_nom.value = ""
-                        txt_tel.value = ""
-                        real_telephone[0] = None
-                        status_text.value = ""
-                        autocompleted_email[0] = None
+                    if context_pool["autocompleted_email"] is not None:
+                        widget_pool["txt_prenom"].value = ""
+                        widget_pool["txt_nom"].value = ""
+                        widget_pool["txt_tel"].value = ""
+                        context_pool["real_telephone"] = None
+                        widget_pool["status_text"].value = ""
+                        context_pool["autocompleted_email"] = None
                         myupdate(page)
                         return
             finally:
                 db.close()
         else:
             # L'email a été effacé ou n'est plus une adresse valide
-            if autocompleted_email[0] is not None:
-                txt_prenom.value = ""
-                txt_nom.value = ""
-                txt_tel.value = ""
-                real_telephone[0] = None
-                status_text.value = ""
-                autocompleted_email[0] = None
+            if context_pool["autocompleted_email"] is not None:
+                widget_pool["txt_prenom"].value = ""
+                widget_pool["txt_nom"].value = ""
+                widget_pool["txt_tel"].value = ""
+                context_pool["real_telephone"] = None
+                widget_pool["status_text"].value = ""
+                context_pool["autocompleted_email"] = None
                 myupdate(page)
 
-    txt_email.on_change = on_email_changed
-    txt_email.on_submit = on_email_changed
-
-    # Dictionnaires pour stocker les tables principales et d'attente par session_id
-    main_tables = {}
-    wait_tables = {}
-    wait_containers = {}
-    tab_scroll_cols = {}
-
-    # État booléen du mode administrateur
-    is_admin = [False]
 
     def on_tabs_changed(e):
         try:
             # for the python server to know the current tab
             # and thus to not change the current tab when a load_data() refreshes the display
-            tabs_control.selected_index = int(e.data)
+            widget_pool["tabs_control"].selected_index = int(e.data)
         except (ValueError, TypeError):
             pass
 
-    tab_bar = ft.TabBar(
-        scrollable=True,
-        tabs=[]
-    )
-    tab_bar_view = ft.TabBarView(
-        controls=[],
-        expand=True
-    )
-    tabs_control = ft.Tabs(
-        length=0,
-        selected_index=0,
-        animation_duration=200,
-        height=480,
-        on_change=on_tabs_changed, # for the python server to know the current tab
-        content=ft.Column(
-            controls=[
-                tab_bar,
-                tab_bar_view,
-            ],
-            expand=True
-        )
-    )
 
     def create_table(is_waitlist=False):
         cols = [
@@ -230,11 +235,11 @@ async def flet_main(page: ft.Page):
             ft.DataColumn(ft.Text("Prénom")),
             ft.DataColumn(ft.Text("Nom")),
         ]
-        if is_admin[0]:
+        if context_pool["is_admin"]:
             cols.append(ft.DataColumn(ft.Text("Email")))
             cols.append(ft.DataColumn(ft.Text("Téléphone")))
         cols.append(ft.DataColumn(ft.Text("Date")))
-        if is_admin[0]:
+        if context_pool["is_admin"]:
             cols.append(ft.DataColumn(ft.Text("Action")))
         return ft.DataTable(
             column_spacing=18,
@@ -247,7 +252,8 @@ async def flet_main(page: ft.Page):
         Load data from database
         Update content of Flet widgets from database (also reallocate for table contents)
         """
-        txt_email.on_change = None # to prevent a deadlock
+        save_txt_email_on_change = widget_pool["txt_email"].on_change
+        widget_pool["txt_email"].on_change = None # to prevent a deadlock
         db = SessionLocal()
         try:
             # Read all atelier sessions and keep only non-past ones
@@ -264,9 +270,9 @@ async def flet_main(page: ft.Page):
                         text=f"{s.atelier}{date_lbl}  ({s.capacity} places)"
                     )
                 )
-            dd_session.options = dd_options
-            if dd_session.value and not any(opt.key == dd_session.value for opt in dd_options):
-                dd_session.value = None
+            widget_pool["dd_session"].options = dd_options
+            if widget_pool["dd_session"].value and not any(opt.key == widget_pool["dd_session"].value for opt in dd_options):
+                widget_pool["dd_session"].value = None
 
             # Update admin sessions dropdown (de la plus récente à la plus ancienne, avec '<Nouvelle>' en tête)
             def session_recency_key(s):
@@ -280,42 +286,42 @@ async def flet_main(page: ft.Page):
             for s in sorted_sessions:
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
                 admin_opts.append(ft.dropdown.Option(key=str(s.id), text=f"{s.atelier}{date_lbl}"))
-            dd_admin_sessions.options = admin_opts
+            widget_pool["dd_admin_sessions"].options = admin_opts
 
             # Fill in other widgets according to session content
-            if dd_admin_sessions.value and not any(opt.key == dd_admin_sessions.value for opt in admin_opts):
-                dd_admin_sessions.value = NEW_SESSION_KEY
-                txt_admin_atelier.value = ""
-                txt_admin_date.value = ""
-                txt_admin_capacity.value = "10"
-                btn_admin_delete.disabled = True
-                btn_admin_save.content = "Créer"
-            elif dd_admin_sessions.value and dd_admin_sessions.value != NEW_SESSION_KEY:
-                curr_sess = next((s for s in sessions if str(s.id) == dd_admin_sessions.value), None)
+            if widget_pool["dd_admin_sessions"].value and not any(opt.key == widget_pool["dd_admin_sessions"].value for opt in admin_opts):
+                widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
+                widget_pool["txt_admin_atelier"].value = ""
+                widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["btn_admin_delete"].disabled = True
+                widget_pool["btn_admin_save"].content = "Créer"
+            elif widget_pool["dd_admin_sessions"].value and widget_pool["dd_admin_sessions"].value != NEW_SESSION_KEY:
+                curr_sess = next((s for s in sessions if str(s.id) == widget_pool["dd_admin_sessions"].value), None)
                 if curr_sess:
-                    txt_admin_atelier.value = curr_sess.atelier or ""
-                    txt_admin_date.value = curr_sess.date.strftime("%d/%m/%Y") if curr_sess.date else ""
-                    txt_admin_capacity.value = str(curr_sess.capacity) if curr_sess.capacity is not None else "10"
-                    btn_admin_delete.disabled = False
-                    btn_admin_save.content = "Sauver"
+                    widget_pool["txt_admin_atelier"].value = curr_sess.atelier or ""
+                    widget_pool["txt_admin_date"].value = curr_sess.date.strftime("%d/%m/%Y") if curr_sess.date else ""
+                    widget_pool["txt_admin_capacity"].value = str(curr_sess.capacity) if curr_sess.capacity is not None else DEFAULT_CAPACITY
+                    widget_pool["btn_admin_delete"].disabled = False
+                    widget_pool["btn_admin_save"].content = "Sauver"
 
             # Rebuild tabs with user registrations if session list changed
-            existing_tabs_keys = list(main_tables.keys())
+            existing_tabs_keys = list(widget_pool["main_tables"].keys())
             current_session_ids = [s.id for s in sessions]
 
             if set(existing_tabs_keys) != set(current_session_ids):
-                main_tables.clear()
-                wait_tables.clear()
-                wait_containers.clear()
-                tab_scroll_cols.clear()
-                tab_bar.tabs.clear()
-                tab_bar_view.controls.clear()
+                widget_pool["main_tables"].clear()
+                widget_pool["wait_tables"].clear()
+                widget_pool["wait_containers"].clear()
+                widget_pool["tab_scroll_cols"].clear()
+                widget_pool["tab_bar"].tabs.clear()
+                widget_pool["tab_bar_view"].controls.clear()
 
                 for sess in sessions:
                     tbl_main = create_table(is_waitlist=False)
                     tbl_wait = create_table(is_waitlist=True)
-                    main_tables[sess.id] = tbl_main
-                    wait_tables[sess.id] = tbl_wait
+                    widget_pool["main_tables"][sess.id] = tbl_main
+                    widget_pool["wait_tables"][sess.id] = tbl_wait
 
                     wait_box = ft.Column([
                         ft.Row([
@@ -324,7 +330,7 @@ async def flet_main(page: ft.Page):
                         ], spacing=8),
                         ft.Row([tbl_wait], scroll=ft.ScrollMode.AUTO)
                     ], visible=False, spacing=10)
-                    wait_containers[sess.id] = wait_box
+                    widget_pool["wait_containers"][sess.id] = wait_box
 
                     tab_scroll_col = ft.Column([
                         ft.Row([
@@ -335,7 +341,7 @@ async def flet_main(page: ft.Page):
                         ft.Divider(height=20),
                         wait_box
                     ], scroll=ft.ScrollMode.AUTO)
-                    tab_scroll_cols[sess.id] = tab_scroll_col
+                    widget_pool["tab_scroll_cols"][sess.id] = tab_scroll_col
 
                     tab_content = ft.Container(
                         content=tab_scroll_col,
@@ -345,21 +351,21 @@ async def flet_main(page: ft.Page):
                     tab_text = f"{sess.atelier}"
                     if sess.date:
                         tab_text += f"\n{sess.date.strftime('%d/%m/%Y')}"
-                    tab_bar.tabs.append(
+                    widget_pool["tab_bar"].tabs.append(
                         ft.Tab(
                             label=tab_text,
                         )
                     )
-                    tab_bar_view.controls.append(tab_content)
+                    widget_pool["tab_bar_view"].controls.append(tab_content)
 
-                tabs_control.length = len(sessions)
-                if tabs_control.selected_index is None or tabs_control.selected_index >= len(sessions):
-                    tabs_control.selected_index = max(0, len(sessions) - 1)
+                widget_pool["tabs_control"].length = len(sessions)
+                if widget_pool["tabs_control"].selected_index is None or widget_pool["tabs_control"].selected_index >= len(sessions):
+                    widget_pool["tabs_control"].selected_index = max(0, len(sessions) - 1)
 
             # Reset table rows
-            for tbl in main_tables.values():
+            for tbl in widget_pool["main_tables"].values():
                 tbl.rows.clear()
-            for tbl in wait_tables.values():
+            for tbl in widget_pool["wait_tables"].values():
                 tbl.rows.clear()
 
             # Remplir les tables par session selon l'ordre d'inscription (id croissant)
@@ -375,8 +381,8 @@ async def flet_main(page: ft.Page):
                         db_del = SessionLocal()
                         try:
                             crud.delete_registration(db_del, r_id)
-                            status_text.value = f"Inscription #{r_id} supprimée avec succès."
-                            status_text.color = ft.Colors.ORANGE_700
+                            widget_pool["status_text"].value = f"Inscription #{r_id} supprimée avec succès."
+                            widget_pool["status_text"].color = ft.Colors.ORANGE_700
                         finally:
                             db_del.close()
                         await load_data()
@@ -398,11 +404,11 @@ async def flet_main(page: ft.Page):
                         ft.DataCell(ft.Text(user.prenom if user else "-", weight=hl_weight, color=hl_text_color)),
                         ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
                     ]
-                    if is_admin[0]:
+                    if context_pool["is_admin"]:
                         cells.append(ft.DataCell(ft.Text(user.email if user else "-")))
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
-                    if is_admin[0]:
+                    if context_pool["is_admin"]:
                         cells.append(
                             ft.DataCell(
                                 ft.IconButton(
@@ -414,7 +420,7 @@ async def flet_main(page: ft.Page):
                     )
                         )
                     row = ft.DataRow(cells=cells, color=hl_color)
-                    main_tables[sess.id].rows.append(row)
+                    widget_pool["main_tables"][sess.id].rows.append(row)
 
                 # 2. Remplissage de la liste d'attente (email et téléphone affichés en mode admin uniquement)
                 for idx, reg in enumerate(wait_regs, start=1):
@@ -430,11 +436,11 @@ async def flet_main(page: ft.Page):
                         ft.DataCell(ft.Text(user.prenom if user else "-", weight=hl_weight, color=hl_text_color)),
                         ft.DataCell(ft.Text(user.nom if user else "-", weight=hl_weight, color=hl_text_color)),
                     ]
-                    if is_admin[0]:
+                    if context_pool["is_admin"]:
                         cells.append(ft.DataCell(ft.Text(user.email if user else "-")))
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
-                    if is_admin[0]:
+                    if context_pool["is_admin"]:
                         cells.append(
                             ft.DataCell(
                                 ft.IconButton(
@@ -446,10 +452,10 @@ async def flet_main(page: ft.Page):
                     )
                         )
                     row = ft.DataRow(cells=cells, color=hl_color)
-                    wait_tables[sess.id].rows.append(row)
+                    widget_pool["wait_tables"][sess.id].rows.append(row)
 
                 # Rendre visible ou cacher la section liste d'attente
-                wait_containers[sess.id].visible = len(wait_regs) > 0
+                widget_pool["wait_containers"][sess.id].visible = len(wait_regs) > 0
 
                 # Titre de l'onglet avec résumé et date sous le nom
                 date_line = f"\n{sess.date.strftime('%d/%m/%Y')}" if sess.date else ""
@@ -457,30 +463,30 @@ async def flet_main(page: ft.Page):
                 if wait_regs:
                     tab_label += f" [+ {len(wait_regs)} en attente]"
                 tab_label += date_line
-                if i < len(tab_bar.tabs):
-                    tab_bar.tabs[i].label = tab_label
+                if i < len(widget_pool["tab_bar"].tabs):
+                    widget_pool["tab_bar"].tabs[i].label = tab_label
 
             # Sélection automatique de l'onglet si une session spécifique est demandée
             if selected_session_id is not None:
                 idx = next((i for i, s in enumerate(sessions) if s.id == selected_session_id), None)
                 if idx is not None and 0 <= idx < len(sessions):
-                    tabs_control.selected_index = idx
+                    widget_pool["tabs_control"].selected_index = idx
 
         finally:
             db.close()
-            txt_email.on_change = on_email_changed
+            widget_pool["txt_email"].on_change = save_txt_email_on_change
 
 
     async def on_submit_click(e): # bouton S'inscrire
-        if not txt_email.value or not txt_prenom.value or not txt_nom.value:
-            status_text.value = "Veuillez remplir tous les champs obligatoires (*)."
-            status_text.color = ft.Colors.RED
+        if not widget_pool["txt_email"].value or not widget_pool["txt_prenom"].value or not widget_pool["txt_nom"].value:
+            widget_pool["status_text"].value = "Veuillez remplir tous les champs obligatoires (*)."
+            widget_pool["status_text"].color = ft.Colors.RED
             myupdate(page)
             return
 
-        if not dd_session.value:
-            status_text.value = "Veuillez sélectionner une session d'atelier (*)."
-            status_text.color = ft.Colors.RED
+        if not widget_pool["dd_session"].value:
+            widget_pool["status_text"].value = "Veuillez sélectionner une session d'atelier (*)."
+            widget_pool["status_text"].color = ft.Colors.RED
             myupdate(page)
             return
 
@@ -490,10 +496,10 @@ async def flet_main(page: ft.Page):
         is_existing = False
         db = SessionLocal()
         try:
-            session_id = int(dd_session.value)
-            email_clean = txt_email.value.strip().lower()
-            prenom_clean = txt_prenom.value.strip()
-            nom_clean = txt_nom.value.strip()
+            session_id = int(widget_pool["dd_session"].value)
+            email_clean = widget_pool["txt_email"].value.strip().lower()
+            prenom_clean = widget_pool["txt_prenom"].value.strip()
+            nom_clean = widget_pool["txt_nom"].value.strip()
 
             sess = crud.get_session_by_id(db, session_id)
             sess_name = sess.atelier if sess else "cette session"
@@ -505,27 +511,27 @@ async def flet_main(page: ft.Page):
                 pos = next((i for i, r in enumerate(regs, 1) if r.id == existing_reg.id), None)
                 if sess and pos and pos > sess.capacity:
                     rang_attente = pos - sess.capacity
-                    status_text.value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}' (Liste d'attente #{rang_attente})."
+                    widget_pool["status_text"].value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}' (Liste d'attente #{rang_attente})."
                     target_is_waitlist = True
                 elif pos:
-                    status_text.value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}' (Place confirmée #{pos})."
+                    widget_pool["status_text"].value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}' (Place confirmée #{pos})."
                     target_is_waitlist = False
                 else:
-                    status_text.value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}'."
+                    widget_pool["status_text"].value = f"{prenom_clean} {nom_clean} est déjà inscrit(e) à '{sess_name}'."
                     target_is_waitlist = False
-                status_text.color = ft.Colors.ORANGE_800
+                widget_pool["status_text"].color = ft.Colors.ORANGE_800
                 target_session_id = session_id
                 target_reg_id = existing_reg.id
                 is_existing = True
             else:
                 # Déterminer la valeur réelle du téléphone à enregistrer
                 tel_to_save = None
-                if txt_tel.value:
+                if widget_pool["txt_tel"].value:
                     # Si le champ affiché contient des étoiles, on réutilise le vrai numéro mémorisé
-                    if "*" in txt_tel.value and real_telephone[0]:
-                        tel_to_save = real_telephone[0]
+                    if "*" in widget_pool["txt_tel"].value and context_pool["real_telephone"]:
+                        tel_to_save = context_pool["real_telephone"]
                     else:
-                        tel_to_save = txt_tel.value.strip()
+                        tel_to_save = widget_pool["txt_tel"].value.strip()
 
                 reg_schema = schemas.UserRegistrationCreate(
                     email=email_clean,
@@ -541,29 +547,29 @@ async def flet_main(page: ft.Page):
                 if sess and len(regs) > sess.capacity:
                     target_is_waitlist = True
                     attente_pos = len(regs) - sess.capacity
-                    status_text.value = f"Atelier complet ({sess.capacity} places). {prenom_clean} est placé(e) en LISTE D'ATTENTE au rang #{attente_pos}."
-                    status_text.color = ft.Colors.ORANGE_800
+                    widget_pool["status_text"].value = f"Atelier complet ({sess.capacity} places). {prenom_clean} est placé(e) en LISTE D'ATTENTE au rang #{attente_pos}."
+                    widget_pool["status_text"].color = ft.Colors.ORANGE_800
                 else:
                     target_is_waitlist = False
-                    status_text.value = f"Inscription de {prenom_clean} confirmée avec succès !"
-                    status_text.color = ft.Colors.GREEN_600
+                    widget_pool["status_text"].value = f"Inscription de {prenom_clean} confirmée avec succès !"
+                    widget_pool["status_text"].color = ft.Colors.GREEN_600
 
                 target_session_id = session_id
                 target_reg_id = new_reg.id if new_reg else None
                 is_existing = False
 
                 # Reset form inputs
-                txt_email.value = ""
-                txt_prenom.value = ""
-                txt_nom.value = ""
-                txt_tel.value = ""
-                dd_session.value = None
-                real_telephone[0] = None
-                autocompleted_email[0] = None
+                widget_pool["txt_email"].value = ""
+                widget_pool["txt_prenom"].value = ""
+                widget_pool["txt_nom"].value = ""
+                widget_pool["txt_tel"].value = ""
+                widget_pool["dd_session"].value = None
+                context_pool["real_telephone"] = None
+                context_pool["autocompleted_email"] = None
 
         except Exception as ex:
-            status_text.value = f"Erreur lors de l'inscription : {ex}"
-            status_text.color = ft.Colors.RED
+            widget_pool["status_text"].value = f"Erreur lors de l'inscription : {ex}"
+            widget_pool["status_text"].color = ft.Colors.RED
         finally:
             db.close()
 
@@ -583,47 +589,12 @@ async def flet_main(page: ft.Page):
                     pass
 
             # Si l'inscription est en liste d'attente, faire défiler dans l'onglet vers la liste d'attente
-            if target_is_waitlist and target_session_id in tab_scroll_cols:
+            if target_is_waitlist and target_session_id in widget_pool["tab_scroll_cols"]:
                 try:
-                    await tab_scroll_cols[target_session_id].scroll_to(offset=-1, duration=300)
+                    await widget_pool["tab_scroll_cols"][target_session_id].scroll_to(offset=-1, duration=300)
                 except Exception:
                     pass
 
-    btn_submit = ft.Button(
-        "S'inscrire",
-        icon=ft.Icons.APP_REGISTRATION,
-        on_click=on_submit_click,
-        color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.BLUE_800,
-        height=45,
-    )
-
-    admin_link = ft.Text(
-        "admin",
-        size=12,
-        color=ft.Colors.GREY_600,
-        style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
-    )
-
-    # --- ADMIN SESSION FORM CONTROLS ---
-    dd_admin_sessions = ft.Dropdown(
-        label="Sélection de la session",
-        hint_text=f"Sélectionnez une session ou '{NEW_SESSION_KEY}'...",
-        width=350,
-        value=NEW_SESSION_KEY,
-        options=[]
-    )
-    txt_admin_atelier = ft.TextField(
-        label="Nom de l'atelier *",
-        hint_text="Ex: Pose courte, Pose longue, Portrait...",
-        width=350
-    )
-    txt_admin_capacity = ft.TextField(
-        label="Capacité max de l'atelier *",
-        value="10",
-        width=350,
-        keyboard_type=ft.KeyboardType.NUMBER
-    )
 
     # DatePicker pour la saisie de date dans le formulaire admin
     def on_date_picked(e):
@@ -631,111 +602,92 @@ async def flet_main(page: ft.Page):
         if dt_utc is not None:
             # Convertit vers le fuseau horaire local de l'utilisateur
             local_date = dt_utc.astimezone().date()
-            txt_admin_date.value = local_date.strftime("%d/%m/%Y")
+            widget_pool["txt_admin_date"].value = local_date.strftime("%d/%m/%Y")
             myupdate(page)
 
-    date_picker = ft.DatePicker(
-        on_change=on_date_picked,
-        first_date=datetime(2025, 1, 1),
-        last_date=datetime(2040, 12, 31),
-        confirm_text="Valider",
-        cancel_text="Annuler",
-        help_text="Sélectionner la date de l'atelier"
-    )
 
-    def open_calendar(e):
-        if txt_admin_date.value:
+    def on_open_calendar(e):
+        if widget_pool["txt_admin_date"].value:
             try:
-                dt = datetime.strptime(txt_admin_date.value.strip(), "%d/%m/%Y")
-                date_picker.value = dt
+                dt = datetime.strptime(widget_pool["txt_admin_date"].value.strip(), "%d/%m/%Y")
+                widget_pool["date_picker"].value = dt
             except ValueError:
                 pass
-        if date_picker in page._dialogs.controls:
-            page._remove_dialog(date_picker)
-        page.show_dialog(date_picker)
+        if widget_pool["date_picker"] in page._dialogs.controls:
+            page._remove_dialog(widget_pool["date_picker"])
+        page.show_dialog(widget_pool["date_picker"])
 
-    txt_admin_date = ft.TextField(
-        label="Date de l'atelier",
-        hint_text="JJ/MM/AAAA",
-        width=350,
-        suffix=ft.IconButton(
-            icon=ft.Icons.CALENDAR_MONTH,
-            tooltip="Ouvrir le calendrier",
-            on_click=open_calendar
-        )
-    )
 
-    def on_admin_session_changed(e):
-        val = dd_admin_sessions.value
+    async def on_admin_session_changed(e):
+        val = widget_pool["dd_admin_sessions"].value
         if not val or val == NEW_SESSION_KEY:
-            txt_admin_atelier.value = ""
-            txt_admin_date.value = ""
-            txt_admin_capacity.value = "10"
-            date_picker.value = None
-            btn_admin_delete.disabled = True
-            btn_admin_save.content = "Créer"
+            widget_pool["txt_admin_atelier"].value = ""
+            widget_pool["txt_admin_date"].value = ""
+            widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+            widget_pool["date_picker"].value = None
+            widget_pool["btn_admin_delete"].disabled = True
+            widget_pool["btn_admin_save"].content = "Créer"
         else:
             db = SessionLocal()
             try:
                 sess = crud.get_session_by_id(db, int(val))
                 if sess:
-                    txt_admin_atelier.value = sess.atelier or ""
-                    txt_admin_date.value = sess.date.strftime("%d/%m/%Y") if sess.date else ""
-                    txt_admin_capacity.value = str(sess.capacity) if sess.capacity is not None else "10"
-                    date_picker.value = sess.date if sess.date else None
-                    btn_admin_delete.disabled = False
-                    btn_admin_save.content = "Sauver"
+                    widget_pool["txt_admin_atelier"].value = sess.atelier or ""
+                    widget_pool["txt_admin_date"].value = sess.date.strftime("%d/%m/%Y") if sess.date else ""
+                    widget_pool["txt_admin_capacity"].value = str(sess.capacity) if sess.capacity is not None else DEFAULT_CAPACITY
+                    widget_pool["date_picker"].value = sess.date if sess.date else None
+                    widget_pool["btn_admin_delete"].disabled = False
+                    widget_pool["btn_admin_save"].content = "Sauver"
+
+                    # to select tab
+                    await load_data(selected_session_id=sess.id)
                 else:
-                    txt_admin_atelier.value = ""
-                    txt_admin_date.value = ""
-                    txt_admin_capacity.value = "10"
-                    date_picker.value = None
-                    btn_admin_delete.disabled = True
-                    btn_admin_save.content = "Créer"
+                    widget_pool["txt_admin_atelier"].value = ""
+                    widget_pool["txt_admin_date"].value = ""
+                    widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                    widget_pool["date_picker"].value = None
+                    widget_pool["btn_admin_delete"].disabled = True
+                    widget_pool["btn_admin_save"].content = "Créer"
             except (ValueError, Exception) as err:
                 logger.error(f"Erreur lors de la récupération de la session #{val}: {err}")
-                txt_admin_atelier.value = ""
-                txt_admin_date.value = ""
-                txt_admin_capacity.value = "10"
-                date_picker.value = None
-                btn_admin_delete.disabled = True
-                btn_admin_save.content = "Créer"
+                widget_pool["txt_admin_atelier"].value = ""
+                widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["date_picker"].value = None
+                widget_pool["btn_admin_delete"].disabled = True
+                widget_pool["btn_admin_save"].content = "Créer"
             finally:
                 db.close()
         myupdate(page)
 
-    dd_admin_sessions.on_select = on_admin_session_changed
-
-    # Dialogue de confirmation pour la suppression de session
-    dlg_confirm_content = ft.Text("", size=14)
 
     def on_cancel_delete(e):
         page.pop_dialog()
 
     async def on_confirm_delete_session(e):
         page.pop_dialog()
-        if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
+        if not widget_pool["dd_admin_sessions"].value or widget_pool["dd_admin_sessions"].value == NEW_SESSION_KEY:
             myupdate(page)
             return
-        session_id = int(dd_admin_sessions.value)
+        session_id = int(widget_pool["dd_admin_sessions"].value)
         db = SessionLocal()
         try:
             sess = crud.get_session_by_id(db, session_id)
             sess_name = sess.atelier if sess else f"#{session_id}"
             crud.delete_notifications_by_session(db, session_id)
             crud.delete_session(db, session_id)
-            status_text.value = f"Session '{sess_name}' et toutes ses inscriptions supprimées définitivement."
-            status_text.color = ft.Colors.ORANGE_800
+            widget_pool["status_text"].value = f"Session '{sess_name}' et toutes ses inscriptions supprimées définitivement."
+            widget_pool["status_text"].color = ft.Colors.ORANGE_800
 
-            dd_admin_sessions.value = NEW_SESSION_KEY
-            txt_admin_atelier.value = ""
-            txt_admin_date.value = ""
-            txt_admin_capacity.value = "10"
-            btn_admin_delete.disabled = True
-            btn_admin_save.content = "Créer"
+            widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
+            widget_pool["txt_admin_atelier"].value = ""
+            widget_pool["txt_admin_date"].value = ""
+            widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+            widget_pool["btn_admin_delete"].disabled = True
+            widget_pool["btn_admin_save"].content = "Créer"
         except Exception as ex:
-            status_text.value = f"Erreur lors de la suppression : {ex}"
-            status_text.color = ft.Colors.RED
+            widget_pool["status_text"].value = f"Erreur lors de la suppression : {ex}"
+            widget_pool["status_text"].color = ft.Colors.RED
         finally:
             db.close()
 
@@ -743,52 +695,34 @@ async def flet_main(page: ft.Page):
         myupdate(page)
         page.pubsub.send_others("refresh")
 
-    dlg_confirm_delete = ft.AlertDialog(
-        modal=True,
-        title=ft.Row([
-            ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color=ft.Colors.RED_700, size=28),
-            ft.Text("Supprimer la session", weight=ft.FontWeight.BOLD),
-        ], spacing=10),
-        content=dlg_confirm_content,
-        actions=[
-            ft.TextButton("Annuler", on_click=on_cancel_delete),
-            ft.Button(
-                "Supprimer définitivement",
-                color=ft.Colors.WHITE,
-                bgcolor=ft.Colors.RED_700,
-                on_click=on_confirm_delete_session,
-            ),
-        ],
-        actions_alignment=ft.MainAxisAlignment.END,
-    )
 
     async def on_admin_save_click(e):
-        atelier_val = (txt_admin_atelier.value or "").strip()
+        atelier_val = (widget_pool["txt_admin_atelier"].value or "").strip()
         if not atelier_val:
-            status_text.value = "Veuillez renseigner le nom de l'atelier (*)."
-            status_text.color = ft.Colors.RED
+            widget_pool["status_text"].value = "Veuillez renseigner le nom de l'atelier (*)."
+            widget_pool["status_text"].color = ft.Colors.RED
             myupdate(page)
             return
 
-        cap_str = (txt_admin_capacity.value or "").strip()
+        cap_str = (widget_pool["txt_admin_capacity"].value or "").strip()
         try:
             capacity_val = int(cap_str)
             if capacity_val <= 0:
                 raise ValueError()
         except ValueError:
-            status_text.value = "La capacité max doit être un nombre entier positif supérieur à 0."
-            status_text.color = ft.Colors.RED
+            widget_pool["status_text"].value = "La capacité max doit être un nombre entier positif supérieur à 0."
+            widget_pool["status_text"].color = ft.Colors.RED
             myupdate(page)
             return
 
         date_val = None
-        date_str = (txt_admin_date.value or "").strip()
+        date_str = (widget_pool["txt_admin_date"].value or "").strip()
         if date_str:
             try:
                 date_val = datetime.strptime(date_str, "%d/%m/%Y")
             except ValueError:
-                status_text.value = "Format de date invalide. Utilisez le calendrier ou le format JJ/MM/AAAA."
-                status_text.color = ft.Colors.RED
+                widget_pool["status_text"].value = "Format de date invalide. Utilisez le calendrier ou le format JJ/MM/AAAA."
+                widget_pool["status_text"].color = ft.Colors.RED
                 myupdate(page)
                 return
 
@@ -796,7 +730,7 @@ async def flet_main(page: ft.Page):
         db = SessionLocal()
         try:
             target_session_id = None
-            if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
+            if not widget_pool["dd_admin_sessions"].value or widget_pool["dd_admin_sessions"].value == NEW_SESSION_KEY:
                 # Création d'une nouvelle session
                 new_sess = crud.create_session(
                     db,
@@ -808,17 +742,17 @@ async def flet_main(page: ft.Page):
                 )
                 target_session_id = new_sess.id
                 created_session_id = new_sess.id
-                status_text.value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
-                status_text.color = ft.Colors.GREEN_700
-                txt_admin_atelier.value = ""
-                txt_admin_date.value = ""
-                txt_admin_capacity.value = "10"
-                dd_admin_sessions.value = NEW_SESSION_KEY
-                btn_admin_delete.disabled = True
-                btn_admin_save.content = "Créer"
+                widget_pool["status_text"].value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
+                widget_pool["status_text"].color = ft.Colors.GREEN_700
+                widget_pool["txt_admin_atelier"].value = ""
+                widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
+                widget_pool["btn_admin_delete"].disabled = True
+                widget_pool["btn_admin_save"].content = "Créer"
             else:
                 # Mise à jour d'une session existante
-                session_id = int(dd_admin_sessions.value)
+                session_id = int(widget_pool["dd_admin_sessions"].value)
                 updated = crud.update_session(
                     db,
                     session_id=session_id,
@@ -828,17 +762,17 @@ async def flet_main(page: ft.Page):
                 )
                 if updated:
                     target_session_id = session_id
-                    status_text.value = f"Session '{atelier_val}' mise à jour avec succès !"
-                    status_text.color = ft.Colors.GREEN_700
+                    widget_pool["status_text"].value = f"Session '{atelier_val}' mise à jour avec succès !"
+                    widget_pool["status_text"].color = ft.Colors.GREEN_700
                 else:
-                    status_text.value = "Session introuvable pour la mise à jour."
-                    status_text.color = ft.Colors.RED
+                    widget_pool["status_text"].value = "Session introuvable pour la mise à jour."
+                    widget_pool["status_text"].color = ft.Colors.RED
 
             if target_session_id:
                 crud.create_notifications_for_session(db, target_session_id)
         except Exception as ex:
-            status_text.value = f"Erreur : {ex}"
-            status_text.color = ft.Colors.RED
+            widget_pool["status_text"].value = f"Erreur : {ex}"
+            widget_pool["status_text"].color = ft.Colors.RED
         finally:
             db.close()
 
@@ -856,52 +790,40 @@ async def flet_main(page: ft.Page):
                     pass
 
     def on_admin_delete_click(e):
-        if not dd_admin_sessions.value or dd_admin_sessions.value == NEW_SESSION_KEY:
-            status_text.value = "Veuillez sélectionner une session existante à supprimer."
-            status_text.color = ft.Colors.RED
+        if not widget_pool["dd_admin_sessions"].value or widget_pool["dd_admin_sessions"].value == NEW_SESSION_KEY:
+            widget_pool["status_text"].value = "Veuillez sélectionner une session existante à supprimer."
+            widget_pool["status_text"].color = ft.Colors.RED
             myupdate(page)
             return
 
-        session_id = int(dd_admin_sessions.value)
+        session_id = int(widget_pool["dd_admin_sessions"].value)
         db = SessionLocal()
         try:
             sess = crud.get_session_by_id(db, session_id)
             if not sess:
-                status_text.value = "Session introuvable."
-                status_text.color = ft.Colors.RED
+                widget_pool["status_text"].value = "Session introuvable."
+                widget_pool["status_text"].color = ft.Colors.RED
                 myupdate(page)
                 return
 
             regs = crud.get_registrations_by_session(db, session_id)
             nb_regs = len(regs)
 
-            dlg_confirm_content.value = (
+            widget_pool["dlg_confirm_content"].value = (
                 f"Attention : la suppression de la session '{sess.atelier}' "
                 f"effacera aussi définitivement la liste des personnes inscrites ({nb_regs} inscrit(s)).\n\n"
                 f"Êtes-vous sûr de vouloir supprimer définitivement cette session ?"
             )
-            if dlg_confirm_delete in page._dialogs.controls:
-                page._remove_dialog(dlg_confirm_delete)
-            page.show_dialog(dlg_confirm_delete)
+            if widget_pool["dlg_confirm_delete"] in page._dialogs.controls:
+                page._remove_dialog(widget_pool["dlg_confirm_delete"])
+            page.show_dialog(widget_pool["dlg_confirm_delete"])
         finally:
             db.close()
-
-    btn_admin_save = ft.Button(
-        "Créer",
-        icon=ft.Icons.SAVE,
-        color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.BLUE_800,
-        height=45,
-        on_click=on_admin_save_click,
-    )
-
-    # Dialogue de confirmation pour l'envoi des notifications
-    dlg_notify_content = ft.Text("", size=14)
 
     def on_cancel_notify(e):
         page.pop_dialog()
 
-    def confirm_send_notifications(e):
+    def on_confirm_send_notifications(e):
         page.pop_dialog()
         db = SessionLocal()
         try:
@@ -916,21 +838,21 @@ async def flet_main(page: ft.Page):
                         "nom": n.user.nom or "",
                         "atelier": n.session.atelier or "Atelier de modèle vivant",
                         "date_str": n.session.date.strftime("%d/%m/%Y") if n.session.date else "Date à préciser",
-                        "capacity": n.session.capacity or 10,
+                        "capacity": n.session.capacity or int(DEFAULT_CAPACITY),
                     })
         finally:
             db.close()
 
         if not mail_tasks:
-            status_text.value = "Aucune notification valide à envoyer."
-            status_text.color = ft.Colors.BLUE_700
+            widget_pool["status_text"].value = "Aucune notification valide à envoyer."
+            widget_pool["status_text"].color = ft.Colors.BLUE_700
             myupdate(page)
             return
 
         total_to_send = len(mail_tasks)
-        status_text.value = f"Envoi des notifications en cours (0/{total_to_send})..."
-        status_text.color = ft.Colors.BLUE_700
-        btn_admin_notify.disabled = True
+        widget_pool["status_text"].value = f"Envoi des notifications en cours (0/{total_to_send})..."
+        widget_pool["status_text"].color = ft.Colors.BLUE_700
+        widget_pool["btn_admin_notify"].disabled = True
         myupdate(page)
 
         sent_count = [0]
@@ -965,22 +887,22 @@ async def flet_main(page: ft.Page):
             def update_ui():
                 try:
                     if sent_count[0] < total_to_send:
-                        status_text.value = (
+                        widget_pool["status_text"].value = (
                             f"Envoi des notifications en cours ({sent_count[0]}/{total_to_send})..."
                         )
-                        status_text.color = ft.Colors.BLUE_700
+                        widget_pool["status_text"].color = ft.Colors.BLUE_700
                     else:
-                        btn_admin_notify.disabled = False
+                        widget_pool["btn_admin_notify"].disabled = False
                         if failed_count[0] == 0:
-                            status_text.value = (
+                            widget_pool["status_text"].value = (
                                 f"Envoi des notifications terminé : {success_count[0]} e-mail(s) envoyé(s) avec succès !"
                             )
-                            status_text.color = ft.Colors.GREEN_700
+                            widget_pool["status_text"].color = ft.Colors.GREEN_700
                         else:
-                            status_text.value = (
+                            widget_pool["status_text"].value = (
                                 f"Envoi des notifications terminé : {success_count[0]} envoyé(s), {failed_count[0]} échec(s)."
                             )
-                            status_text.color = ft.Colors.ORANGE_800
+                            widget_pool["status_text"].color = ft.Colors.ORANGE_800
                     myupdate(page)
                 except Exception:
                     pass
@@ -1050,26 +972,8 @@ async def flet_main(page: ft.Page):
                 callback=on_mail_sent,
             )
 
-    dlg_confirm_notify = ft.AlertDialog(
-        modal=True,
-        title=ft.Row([
-            ft.Icon(ft.Icons.FORWARD_TO_INBOX, color=ft.Colors.TEAL_700, size=28),
-            ft.Text("Notifier les membres", weight=ft.FontWeight.BOLD),
-        ], spacing=10),
-        content=dlg_notify_content,
-        actions=[
-            ft.TextButton("Annuler", on_click=on_cancel_notify),
-            ft.Button(
-                "Envoyer les notifications",
-                color=ft.Colors.WHITE,
-                bgcolor=ft.Colors.TEAL_700,
-                on_click=confirm_send_notifications,
-            ),
-        ],
-        actions_alignment=ft.MainAxisAlignment.END,
-    )
 
-    def admin_notify_click(e):
+    def on_admin_notify_click(e):
         db = SessionLocal()
         try:
             notifs = crud.get_pending_or_failed_notifications(db)
@@ -1078,62 +982,26 @@ async def flet_main(page: ft.Page):
             db.close()
 
         if count == 0:
-            status_text.value = "Aucune notification en attente ou en échec à envoyer."
-            status_text.color = ft.Colors.BLUE_700
+            widget_pool["status_text"].value = "Aucune notification en attente ou en échec à envoyer."
+            widget_pool["status_text"].color = ft.Colors.BLUE_700
             myupdate(page)
             return
 
-        dlg_notify_content.value = (
+        widget_pool["dlg_notify_content"].value = (
             f"Il y a actuellement {count} notification(s) en attente à envoyer.\n\n"
             f"Confirmez-vous l'envoi des e-mails de notification à tous les membres utilisateurs concernés ?"
         )
-        if dlg_confirm_notify in page._dialogs.controls:
-            page._remove_dialog(dlg_confirm_notify)
-        page.show_dialog(dlg_confirm_notify)
+        if widget_pool["dlg_confirm_notify"] in page._dialogs.controls:
+            page._remove_dialog(widget_pool["dlg_confirm_notify"])
+        page.show_dialog(widget_pool["dlg_confirm_notify"])
 
-    btn_admin_notify = ft.Button(
-        "Notifier",
-        icon=ft.Icons.SEND,
-        color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.TEAL_700,
-        height=45,
-        on_click=admin_notify_click,
-    )
-
-    btn_admin_delete = ft.IconButton(
-        # "Supprimer",
-        icon=ft.Icons.DELETE_FOREVER,
-        style=ft.ButtonStyle(
-            # Gère la couleur de l'icône selon l'état
-            color={
-                ft.ControlState.DEFAULT: ft.Colors.WHITE,
-                ft.ControlState.DISABLED: ft.Colors.GREY_600,
-            },
-            # Gère la couleur de fond selon l'état
-            bgcolor={
-                ft.ControlState.DEFAULT: ft.Colors.RED_700,
-                ft.ControlState.DISABLED: ft.Colors.GREY_300,
-            },
-        ),
-        # icon_size=45,
-        on_click=on_admin_delete_click,
-        disabled=True,
-    )
- 
-    admin_link_exit = ft.Text(
-        "admin (actif)",
-        size=12,
-        color=ft.Colors.BLUE_900,
-        weight=ft.FontWeight.BOLD,
-        style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
-    )
 
     async def on_toggle_admin(e):
-        if not is_admin[0]:
+        if not context_pool["is_admin"]:
             client_ip = page.client_ip or "127.0.0.1"
             now = time.time()
             ip_data = admin_login_attempts.get(client_ip, {"failed_attempts": 0, "locked_until": 0.0})
-            entered_pwd = (txt_email.value or "").strip()
+            entered_pwd = (widget_pool["txt_email"].value or "").strip()
             display_pwd = entered_pwd if entered_pwd else "<vide>"
 
             # Vérifier si l'adresse IP est actuellement bloquée
@@ -1142,10 +1010,10 @@ async def flet_main(page: ft.Page):
                 security_logger.warning(
                     f"[ADMIN_AUTH] Tentative de connexion admin REJETÉE (IP {client_ip} bloquée, {remaining_sec}s restantes) - Valeur essayée: '{display_pwd}'"
                 )
-                status_text.value = (
+                widget_pool["status_text"].value = (
                     f"Accès administrateur bloqué (IP {client_ip})."
                 )
-                status_text.color = ft.Colors.RED
+                widget_pool["status_text"].color = ft.Colors.RED
                 myupdate(page)
                 return
 
@@ -1167,28 +1035,28 @@ async def flet_main(page: ft.Page):
                 security_logger.info(
                     f"[ADMIN_AUTH] Connexion admin RÉUSSIE depuis l'IP {client_ip}."
                 )
-                is_admin[0] = True
-                txt_email.value = "" # contain password
-                autocompleted_email[0] = None
-                status_text.value = "Mode administrateur activé."
-                status_text.color = ft.Colors.BLUE_800
+                context_pool["is_admin"] = True
+                widget_pool["txt_email"].value = "" # contain password
+                context_pool["autocompleted_email"] = None
+                widget_pool["status_text"].value = "Mode administrateur activé."
+                widget_pool["status_text"].color = ft.Colors.BLUE_800
 
-                registration_form.visible = False
-                admin_form.visible = True
+                widget_pool["registration_form"].visible = False
+                widget_pool["admin_form"].visible = True
 
-                dd_admin_sessions.value = NEW_SESSION_KEY
-                txt_admin_atelier.value = ""
-                txt_admin_date.value = ""
-                txt_admin_capacity.value = "10"
-                btn_admin_delete.disabled = True
-                btn_admin_save.content = "Créer"
+                widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
+                widget_pool["txt_admin_atelier"].value = ""
+                widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["btn_admin_delete"].disabled = True
+                widget_pool["btn_admin_save"].content = "Créer"
 
                 # Forcer la reconstruction des colonnes et tables
-                main_tables.clear()
-                wait_tables.clear()
-                tab_scroll_cols.clear()
-                tab_bar.tabs.clear()
-                tab_bar_view.controls.clear()
+                widget_pool["main_tables"].clear()
+                widget_pool["wait_tables"].clear()
+                widget_pool["tab_scroll_cols"].clear()
+                widget_pool["tab_bar"].tabs.clear()
+                widget_pool["tab_bar_view"].controls.clear()
                 await load_data()
                 myupdate(page)
             else:
@@ -1204,11 +1072,11 @@ async def flet_main(page: ft.Page):
                         f"PÉNALITÉ ACTIVÉE : IP bloquée pendant {LOCKOUT_DURATION}s. "
                         f"Valeur erronée essayée: '{display_pwd}'"
                     )
-                    status_text.value = (
+                    widget_pool["status_text"].value = (
                         f"Mot de passe incorrect. {MAX_FAILED_ATTEMPTS} tentatives échouées : "
                         f"accès administrateur bloqué (IP {client_ip})."
                     )
-                    status_text.color = ft.Colors.RED
+                    widget_pool["status_text"].color = ft.Colors.RED
                 else:
                     admin_login_attempts[client_ip] = {
                         "failed_attempts": current_fails,
@@ -1218,109 +1086,323 @@ async def flet_main(page: ft.Page):
                         f"[ADMIN_AUTH] ÉCHEC connexion admin depuis l'IP {client_ip} (tentative {current_fails}/{MAX_FAILED_ATTEMPTS}). "
                         f"Valeur erronée essayée: '{display_pwd}'"
                     )
-                    status_text.value = (
+                    widget_pool["status_text"].value = (
                         f"Mot de passe administrateur incorrect (email). "
                         f"Tentative {current_fails}/{MAX_FAILED_ATTEMPTS} avant blocage."
                     )
-                    status_text.color = ft.Colors.RED
+                    widget_pool["status_text"].color = ft.Colors.RED
                 myupdate(page)
         else:
             client_ip = page.client_ip or "127.0.0.1"
             security_logger.info(f"[ADMIN_AUTH] Déconnexion du mode admin depuis l'IP {client_ip}.")
-            is_admin[0] = False
-            status_text.value = "Mode administrateur désactivé."
-            status_text.color = ft.Colors.GREY_700
+            context_pool["is_admin"] = False
+            widget_pool["status_text"].value = "Mode administrateur désactivé."
+            widget_pool["status_text"].color = ft.Colors.GREY_700
 
-            registration_form.visible = True
-            admin_form.visible = False
+            widget_pool["registration_form"].visible = True
+            widget_pool["admin_form"].visible = False
 
             # Forcer la reconstruction des colonnes et tables
-            main_tables.clear()
-            wait_tables.clear()
-            tab_scroll_cols.clear()
-            tab_bar.tabs.clear()
-            tab_bar_view.controls.clear()
+            widget_pool["main_tables"].clear()
+            widget_pool["wait_tables"].clear()
+            widget_pool["tab_scroll_cols"].clear()
+            widget_pool["tab_bar"].tabs.clear()
+            widget_pool["tab_bar_view"].controls.clear()
             await load_data()
             myupdate(page)
 
-    btn_admin = ft.TextButton(
-        content=admin_link,
-        tooltip="Cliquer pour basculer en mode administrateur",
-        on_click=on_toggle_admin,
-    )
 
-    btn_admin_exit = ft.TextButton(
-        content=admin_link_exit,
-        tooltip="Cliquer pour quitter le mode administrateur",
-        on_click=on_toggle_admin,
-    )
+    # def apply_state_to_widgets():
+    #     widget_pool["txt_prenom"].value = "moi" # state["prenom"]
+    #     widget_pool["txt_nom"].value = state["nom"]
+    #     widget_pool["txt_tel"].value = state["tel"]
 
-    actions_row = ft.Row(
-        controls=[btn_submit, btn_admin],
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        spacing=10,
-    )
+    async def build_view():
+        page.controls.clear()
 
-    admin_actions_row = ft.Row(
-        controls=[btn_admin_save, btn_admin_notify, btn_admin_delete, btn_admin_exit],
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        spacing=10,
-    )
+        # -- ISOLATED WIDGETS ---
 
-    # Formulaire d'inscription : Email -> Prénom -> Nom -> Téléphone -> Session (mode normal)
-    registration_form = ft.Column([
-        ft.Text("Formulaire d'inscription", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
-        txt_email,
-        txt_prenom,
-        txt_nom,
-        txt_tel,
-        dd_session,
-        actions_row,
-    ], spacing=12, visible=True)
+        # Form fields : Email en tête, puis Prénom, puis Nom
+        widget_pool["txt_email"] = ft.TextField(
+            label="Adresse Email *",
+            width=350,
+            hint_text="Entrez votre email pour auto-compléter",
+            autofocus=True
+        )
+        widget_pool["txt_email"].on_change = on_email_changed
+        widget_pool["txt_email"].on_submit = on_email_changed
 
-    # Formulaire de gestion des sessions (mode administrateur seulement)
-    admin_form = ft.Column([
-        ft.Text("Gestion des sessions", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
-        dd_admin_sessions,
-        txt_admin_atelier,
-        txt_admin_date,
-        txt_admin_capacity,
-        admin_actions_row,
-    ], spacing=12, visible=False)
+        widget_pool["txt_prenom"] = ft.TextField(label="Prénom *", width=350)
+        widget_pool["txt_nom"] = ft.TextField(label="Nom *", width=350)
+        widget_pool["txt_tel"] = ft.TextField(label="Téléphone", width=350)
+        widget_pool["txt_tel"].on_change = on_tel_changed
 
-    # Section formulaire contenant le formulaire actif et le texte de statut
-    form_section = ft.Column([
-        registration_form,
-        admin_form,
-        status_text,
-    ], spacing=8)
+        widget_pool["dd_session"] = ft.Dropdown(
+            label="Session d'atelier *",
+            hint_text="Sélectionnez un atelier...",
+            width=350,
+            options=[],
+            filled=True,
+            bgcolor=ft.Colors.GREY_200,
+        )
 
-    await load_data()
+        btn_submit = ft.Button(
+            "S'inscrire",
+            icon=ft.Icons.APP_REGISTRATION,
+            on_click=on_submit_click,
+            color=ft.Colors.WHITE,
+            bgcolor=ft.Colors.BLUE_800,
+            height=45,
+        )
 
-    # En-tête avec titre "Atelier Blanc" et sous-titre "Modèle vivant"
-    header_section = ft.Column([
-        ft.Row([
-            ft.Icon(ft.Icons.PALETTE, size=38, color=ft.Colors.BLUE_900),
-            ft.Text("Atelier Blanc", theme_style=ft.TextThemeStyle.HEADLINE_LARGE, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_900),
-        ], alignment=ft.MainAxisAlignment.START, spacing=12),
-        ft.Text("Modèle vivant", theme_style=ft.TextThemeStyle.TITLE_LARGE, italic=True, color=ft.Colors.GREY_800),
-    ], spacing=4)
+        admin_link = ft.Text(
+            "admin",
+            size=12,
+            color=ft.Colors.GREY_600,
+            style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
+        )
 
-    # Liste des inscrits par atelier
-    tables_section = ft.Column([
-        ft.Text("Inscrits par Atelier", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
-        tabs_control
-    ], spacing=12, key="tables_section")
+        # --- ADMIN SESSION FORM CONTROLS ---
+        widget_pool["dd_admin_sessions"] = ft.Dropdown(
+            label="Sélection de la session",
+            hint_text=f"Sélectionnez une session ou '{NEW_SESSION_KEY}'...",
+            width=350,
+            value=NEW_SESSION_KEY,
+            options=[]
+        )
+        widget_pool["dd_admin_sessions"].on_select = on_admin_session_changed
+        widget_pool["txt_admin_atelier"] = ft.TextField(
+            label="Nom de l'atelier *",
+            hint_text="Ex: Pose courte, Pose longue, Portrait...",
+            width=350
+        )
+        widget_pool["txt_admin_date"] = ft.TextField(
+            label="Date de l'atelier",
+            hint_text="JJ/MM/AAAA",
+            width=350,
+            suffix=ft.IconButton(
+                icon=ft.Icons.CALENDAR_MONTH,
+                tooltip="Ouvrir le calendrier",
+                on_click=on_open_calendar
+            )
+        )
+        widget_pool["txt_admin_capacity"] = ft.TextField(
+            label="Capacité max de l'atelier *",
+            value=DEFAULT_CAPACITY,
+            width=350,
+            keyboard_type=ft.KeyboardType.NUMBER
+        )
+        btn_admin = ft.TextButton(
+            content=admin_link,
+            tooltip="Cliquer pour basculer en mode administrateur",
+            on_click=on_toggle_admin,
+        )
+    
+        widget_pool["admin_link_exit"] = ft.Text(
+            "retour\ninscriptions", # "admin (actif)",
+            size=12,
+            color=ft.Colors.BLUE_900,
+            weight=ft.FontWeight.BOLD,
+            style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
+        )
 
-    page.add(
-        ft.Column([
+        btn_admin_exit = ft.TextButton(
+            content=widget_pool["admin_link_exit"],
+            tooltip="Cliquer pour quitter le mode administrateur",
+            on_click=on_toggle_admin,
+        )
+
+        actions_row = ft.Row(
+            controls=[btn_submit, btn_admin],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+        )
+
+        widget_pool["btn_admin_save"] = ft.Button(
+            "Créer",
+            icon=ft.Icons.SAVE,
+            color=ft.Colors.WHITE,
+            bgcolor=ft.Colors.BLUE_800,
+            height=45,
+            on_click=on_admin_save_click,
+        )
+
+        widget_pool["btn_admin_notify"] = ft.Button(
+            "Notifier",
+            icon=ft.Icons.SEND,
+            color=ft.Colors.WHITE,
+            bgcolor=ft.Colors.TEAL_700,
+            height=45,
+            on_click=on_admin_notify_click,
+        )
+
+        widget_pool["btn_admin_delete"] = ft.IconButton(
+            # "Supprimer",
+            icon=ft.Icons.DELETE_FOREVER,
+            style=ft.ButtonStyle(
+                # Gère la couleur de l'icône selon l'état
+                color={
+                    ft.ControlState.DEFAULT: ft.Colors.WHITE,
+                    ft.ControlState.DISABLED: ft.Colors.GREY_600,
+                },
+                # Gère la couleur de fond selon l'état
+                bgcolor={
+                    ft.ControlState.DEFAULT: ft.Colors.RED_700,
+                    ft.ControlState.DISABLED: ft.Colors.GREY_300,
+                },
+            ),
+            # icon_size=45,
+            on_click=on_admin_delete_click,
+            disabled=True,
+        )
+
+        admin_actions_row = ft.Row(
+            controls=[widget_pool["btn_admin_save"], widget_pool["btn_admin_notify"], widget_pool["btn_admin_delete"], btn_admin_exit],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+        )
+
+        # Tabs
+        widget_pool["tab_bar"] = ft.TabBar(
+            scrollable=True,
+            tabs=[]
+        )
+        widget_pool["tab_bar_view"] = ft.TabBarView(
+            controls=[],
+            expand=True
+        )
+        widget_pool["tabs_control"] = ft.Tabs(
+            length=0,
+            selected_index=0,
+            animation_duration=200,
+            height=480,
+            on_change=on_tabs_changed, # for the python server to know the current tab
+            content=ft.Column(
+                controls=[
+                    widget_pool["tab_bar"],
+                    widget_pool["tab_bar_view"],
+                ],
+                expand=True
+            )
+        )
+
+        # -- PICKERS ---
+
+        widget_pool["date_picker"] = ft.DatePicker(
+            on_change=on_date_picked,
+            first_date=datetime(2025, 1, 1),
+            last_date=datetime(2040, 12, 31),
+            confirm_text="Valider",
+            cancel_text="Annuler",
+            help_text="Sélectionner la date de l'atelier"
+        )
+
+        # Dialogue de confirmation pour la suppression de session
+        widget_pool["dlg_confirm_content"] = ft.Text("", size=14)
+
+        widget_pool["dlg_confirm_delete"] = ft.AlertDialog(
+            modal=True,
+            title=ft.Row([
+                ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color=ft.Colors.RED_700, size=28),
+                ft.Text("Supprimer la session", weight=ft.FontWeight.BOLD),
+            ], spacing=10),
+            content=widget_pool["dlg_confirm_content"],
+            actions=[
+                ft.TextButton("Annuler", on_click=on_cancel_delete),
+                ft.Button(
+                    "Supprimer définitivement",
+                    color=ft.Colors.WHITE,
+                    bgcolor=ft.Colors.RED_700,
+                    on_click=on_confirm_delete_session,
+                ),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+
+        # Dialogue de confirmation pour l'envoi des notifications
+        widget_pool["dlg_notify_content"] = ft.Text("", size=14)
+
+        widget_pool["dlg_confirm_notify"] = ft.AlertDialog(
+            modal=True,
+            title=ft.Row([
+                ft.Icon(ft.Icons.FORWARD_TO_INBOX, color=ft.Colors.TEAL_700, size=28),
+                ft.Text("Notifier les membres", weight=ft.FontWeight.BOLD),
+            ], spacing=10),
+            content=widget_pool["dlg_notify_content"],
+            actions=[
+                ft.TextButton("Annuler", on_click=on_cancel_notify),
+                ft.Button(
+                    "Envoyer les notifications",
+                    color=ft.Colors.WHITE,
+                    bgcolor=ft.Colors.TEAL_700,
+                    on_click=on_confirm_send_notifications,
+                ),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+
+
+        # -- COMPOUND OBJETS ---
+
+        # En-tête avec titre "Atelier Blanc" et sous-titre "Modèle vivant"
+        header_section = ft.Column([
+            ft.Row([
+                ft.Icon(ft.Icons.PALETTE, size=38, color=ft.Colors.BLUE_900),
+                ft.Text("Atelier Blanc", theme_style=ft.TextThemeStyle.HEADLINE_LARGE, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_900),
+            ], alignment=ft.MainAxisAlignment.START, spacing=12),
+            ft.Text("Modèle vivant", theme_style=ft.TextThemeStyle.TITLE_LARGE, italic=True, color=ft.Colors.GREY_800),
+        ], spacing=4)
+
+        # Formulaire d'inscription : Email -> Prénom -> Nom -> Téléphone -> Session (mode normal)
+        widget_pool["registration_form"] = ft.Column([
+            ft.Text("Formulaire d'inscription", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+            widget_pool["txt_email"],
+            widget_pool["txt_prenom"],
+            widget_pool["txt_nom"],
+            widget_pool["txt_tel"],
+            widget_pool["dd_session"],
+            actions_row,
+        ], spacing=12, visible=True)
+
+        # Formulaire de gestion des sessions (mode administrateur seulement)
+        widget_pool["admin_form"] = ft.Column([
+            ft.Text("Gestion des sessions", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+            widget_pool["dd_admin_sessions"],
+            widget_pool["txt_admin_atelier"],
+            widget_pool["txt_admin_date"],
+            widget_pool["txt_admin_capacity"],
+            admin_actions_row,
+        ], spacing=12, visible=False)
+
+        # Message feedback
+        widget_pool["status_text"] = ft.Text(value="", color=ft.Colors.GREEN_700, weight=ft.FontWeight.BOLD)
+
+        # Section formulaire contenant le formulaire actif et le texte de statut
+        form_section = ft.Column([
+            widget_pool["registration_form"],
+            widget_pool["admin_form"],
+            widget_pool["status_text"],
+        ], spacing=8)
+
+        #await load_data() # TODO remove but bug
+        # Liste des inscrits par atelier
+        tables_section = ft.Column([
+            ft.Text("Inscrits par Atelier", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+            widget_pool["tabs_control"]
+        ], spacing=12, key="tables_section")
+
+        # The main column view
+        widget_pool["main_column"] = ft.Column([
             header_section,
             ft.Divider(color=ft.Colors.BLUE_200, thickness=2),
             form_section,
             ft.Divider(),
             tables_section,
         ], spacing=15)
-    )
+
+        page.add(widget_pool["main_column"])
+        myupdate(page)
+
 
     # Synchronisation temps réel multi-clients
     async def on_broadcast(message):
@@ -1337,10 +1419,9 @@ async def flet_main(page: ft.Page):
             except Exception as ex:
                 logger.error(f"Erreur lors de l'actualisation pubsub : {ex}")
 
-    page.pubsub.subscribe(on_broadcast)
 
     # Gestion de la déconnexion et reconnexion éventuelle de la page
-    def page_disconnect(e):
+    async def on_page_disconnect(e):
         # on_disconnect ne signifie pas nécessairement que la session est détruite.
         # Flet conserve la session pendant un délai configurable afin de permettre une reconnexion.
         # 'on_close' intervient lorsque cette session expire.
@@ -1355,35 +1436,60 @@ async def flet_main(page: ft.Page):
         except Exception:
             pass
 
+        state["prenom"] = widget_pool["txt_prenom"].value
+        state["nom"] = widget_pool["txt_nom"].value
+        state["tel"] = widget_pool["txt_tel"].value
+        print("State:", state)
+
+        # page.session.close()
+
         # Reset form inputs
         # TODO Prevents GUI blocking issue (unknown cause)
         # blocking appears when existing email is filled-in
-        # or issue with txt_email.on_change ?
-        # These lines don't work if placed in page_connect()
-        txt_email.value = ""
-        txt_prenom.value = ""
-        txt_nom.value = ""
-        txt_tel.value = ""
-        dd_session.value = None
-        real_telephone[0] = None
-        status_text.value = ""
-        autocompleted_email[0] = None
+        # or issue with widget_pool["txt_email"].on_change ?
+        # These lines don't work if placed in on_page_connect()
+        widget_pool["txt_email"].value = ""
+        widget_pool["txt_prenom"].value = ""
+        widget_pool["txt_nom"].value = ""
+        widget_pool["txt_tel"].value = ""
+        widget_pool["dd_session"].value = None
+        context_pool["real_telephone"] = None
+        widget_pool["status_text"].value = ""
+        context_pool["autocompleted_email"] = None
 
-    page.on_disconnect = page_disconnect
 
-    async def page_connect(e):
+    async def on_page_connect(e):
         # Reconnexion d'un client à une session existante
-        # 'main(page)' est n'appelé que lors de la création initiale de la session
+        # 'main(page)' n'est appelé que lors de la création initiale de la session
         try:
+            # Petite pause pour laisser le réseau/WebSocket Android se stabiliser au réveil
+            await asyncio.sleep(0.3)
             ip = page.client_ip or "127.0.0.1"
             security_logger.info(f"[RECONNEXION] Client reconnecté : (IP: {ip} - session {page.session.id})")
+
+            # page.remove(widget_pool["main_column"])
             # page.overlay.clear() # Élimine les résidus de widgets masqués (popups, datepickers) qui bloquent souvent l'interface
             # page.clean()
-            # page.add()
+            # page.add(widget_pool["main_column"])
+            
+            # await build_view()
             await load_data()
+            # apply_state_to_widgets()
             page.pubsub.subscribe(on_broadcast)
             myupdate(page)
+
+            # root = widget_pool["main_column"]
+            # if root.page is not None:
+            #     root.update()
         except Exception:
             pass
 
-    page.on_connect = page_connect
+
+    # Here we build page
+    ####################
+    await build_view()
+    await load_data()
+    page.pubsub.subscribe(on_broadcast)
+    page.on_disconnect = on_page_disconnect
+    page.on_connect = on_page_connect
+    # print(page.views)
