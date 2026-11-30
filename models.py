@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Date, ForeignKey, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, Date, Time, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from database import Base
@@ -24,6 +24,8 @@ class Session(Base):
     id = Column(Integer, primary_key=True, index=True)
     atelier = Column(String, nullable=False)  # pose courte, pose longue, portrait
     date = Column(Date, nullable=True)     # date de la séance
+    start_time = Column(Time, nullable=True)  # heure de début
+    end_time = Column(Time, nullable=True)    # heure de fin
     capacity = Column(Integer, nullable=False, default=10) # nombre max de participants avant liste d'attente
     created_at = Column(DateTime, default=datetime.utcnow)
 

@@ -231,7 +231,15 @@ def create_session(session: schemas.SessionCreate, db: Session = Depends(get_db)
 
 @app.put("/api/sessions/{session_id}", response_model=schemas.SessionResponse, tags=["Sessions"], dependencies=[Depends(verify_api_key)])
 def update_session(session_id: int, session: schemas.SessionUpdate, db: Session = Depends(get_db)):
-    updated = crud.update_session(db, session_id, atelier=session.atelier, date=session.date, capacity=session.capacity)
+    updated = crud.update_session(
+        db,
+        session_id,
+        atelier=session.atelier,
+        date=session.date,
+        start_time=session.start_time,
+        end_time=session.end_time,
+        capacity=session.capacity,
+    )
     if not updated:
         raise HTTPException(status_code=404, detail="Session non trouvée")
     return updated

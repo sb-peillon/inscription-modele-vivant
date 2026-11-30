@@ -168,6 +168,8 @@ CREATE TABLE sessions (
 	id INTEGER NOT NULL, 
 	atelier VARCHAR NOT NULL,  -- pose courte, pose longue, portrait
 	date DATE,                 -- date de la séance
+	start_time TIME,           -- heure de début
+	end_time TIME,             -- heure de fin
 	capacity INTEGER NOT NULL, -- nombre max de participants avant liste d'attente
 	created_at DATETIME, 
 	PRIMARY KEY (id)

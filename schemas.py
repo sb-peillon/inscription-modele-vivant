@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional
-from datetime import datetime, date as date_type
+from datetime import datetime, date as date_type, time as time_type
 
 # --- USER SCHEMAS ---
 class UserBase(BaseModel):
@@ -32,6 +32,8 @@ class UserResponse(UserBase):
 class SessionBase(BaseModel):
     atelier: str
     date: Optional[date_type] = None
+    start_time: Optional[time_type] = None
+    end_time: Optional[time_type] = None
     capacity: int = 10
 
 class SessionCreate(SessionBase):
@@ -40,6 +42,8 @@ class SessionCreate(SessionBase):
 class SessionUpdate(BaseModel):
     atelier: Optional[str] = None
     date: Optional[date_type] = None
+    start_time: Optional[time_type] = None
+    end_time: Optional[time_type] = None
     capacity: Optional[int] = None
 
 class SessionResponse(SessionBase):

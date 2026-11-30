@@ -152,7 +152,11 @@ async def flet_main(page: ft.Page):
         "dd_admin_sessions": None,
         "txt_admin_atelier": None,
         "txt_admin_date": None,
+        "txt_admin_start_time": None,
+        "txt_admin_end_time": None,
         "date_picker": None,
+        "start_time_picker": None,
+        "end_time_picker": None,
         "txt_admin_capacity": None,
         "dlg_confirm_content": None,
         "dlg_confirm_delete": None,
@@ -266,10 +270,13 @@ async def flet_main(page: ft.Page):
             dd_options = []
             for s in sessions:
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
+                time_lbl = ""
+                if s.start_time:
+                    time_lbl = f" ({s.start_time.strftime('%H:%M')}" + (f"-{s.end_time.strftime('%H:%M')}" if s.end_time else "") + ")"
                 dd_options.append(
                     ft.dropdown.Option(
                         key=str(s.id),
-                        text=f"{s.atelier}{date_lbl}  ({s.capacity} places)"
+                        text=f"{s.atelier}{date_lbl}{time_lbl}  ({s.capacity} places)"
                     )
                 )
             widget_pool["dd_session"].options = dd_options
@@ -290,7 +297,10 @@ async def flet_main(page: ft.Page):
             admin_opts = [ft.dropdown.Option(key=NEW_SESSION_KEY, text=NEW_SESSION_KEY)]
             for s in sorted_sessions:
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
-                admin_opts.append(ft.dropdown.Option(key=str(s.id), text=f"{s.atelier}{date_lbl}"))
+                time_lbl = ""
+                if s.start_time:
+                    time_lbl = f" ({s.start_time.strftime('%H:%M')}" + (f"-{s.end_time.strftime('%H:%M')}" if s.end_time else "") + ")"
+                admin_opts.append(ft.dropdown.Option(key=str(s.id), text=f"{s.atelier}{date_lbl}{time_lbl}"))
             widget_pool["dd_admin_sessions"].options = admin_opts
 
             # Fill in other widgets according to session content
@@ -298,6 +308,8 @@ async def flet_main(page: ft.Page):
                 widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
                 widget_pool["txt_admin_atelier"].value = ""
                 widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_start_time"].value = ""
+                widget_pool["txt_admin_end_time"].value = ""
                 widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
@@ -306,6 +318,8 @@ async def flet_main(page: ft.Page):
                 if curr_sess:
                     widget_pool["txt_admin_atelier"].value = curr_sess.atelier or ""
                     widget_pool["txt_admin_date"].value = curr_sess.date.strftime("%d/%m/%Y") if curr_sess.date else ""
+                    widget_pool["txt_admin_start_time"].value = curr_sess.start_time.strftime("%H:%M") if curr_sess.start_time else ""
+                    widget_pool["txt_admin_end_time"].value = curr_sess.end_time.strftime("%H:%M") if curr_sess.end_time else ""
                     widget_pool["txt_admin_capacity"].value = str(curr_sess.capacity) if curr_sess.capacity is not None else DEFAULT_CAPACITY
                     widget_pool["btn_admin_delete"].disabled = False
                     widget_pool["btn_admin_save"].content = "Sauver"
@@ -357,6 +371,11 @@ async def flet_main(page: ft.Page):
                         tab_text = f"{sess.atelier}"
                         if sess.date:
                             tab_text += f"\n{sess.date.strftime('%d/%m/%Y')}"
+                        if sess.start_time:
+                            time_str = f" {sess.start_time.strftime('%H:%M')}"
+                            if sess.end_time:
+                                time_str += f"-{sess.end_time.strftime('%H:%M')}"
+                            tab_text += time_str
                         widget_pool["tab_bar"].tabs.append(
                             ft.Tab(
                                 label=tab_text,
@@ -478,6 +497,11 @@ async def flet_main(page: ft.Page):
 
                 # Titre de l'onglet avec résumé et date sous le nom
                 date_line = f"\n{sess.date.strftime('%d/%m/%Y')}" if sess.date else ""
+                if sess.start_time:
+                    time_str = f" {sess.start_time.strftime('%H:%M')}"
+                    if sess.end_time:
+                        time_str += f"-{sess.end_time.strftime('%H:%M')}"
+                    date_line += time_str
                 tab_label = f"{sess.atelier} ({len(main_regs)}/{capacity})"
                 if wait_regs:
                     tab_label += f" [+ {len(wait_regs)} en attente]"
@@ -637,13 +661,55 @@ async def flet_main(page: ft.Page):
         page.show_dialog(widget_pool["date_picker"])
 
 
+    def on_start_time_picked(e):
+        t = e.control.value
+        if t is not None:
+            widget_pool["txt_admin_start_time"].value = t.strftime("%H:%M")
+            myupdate(page)
+
+
+    def on_open_start_time(e):
+        if widget_pool["txt_admin_start_time"].value:
+            try:
+                t = datetime.strptime(widget_pool["txt_admin_start_time"].value.strip(), "%H:%M").time()
+                widget_pool["start_time_picker"].value = t
+            except ValueError:
+                pass
+        if widget_pool["start_time_picker"] in page._dialogs.controls:
+            page._remove_dialog(widget_pool["start_time_picker"])
+        page.show_dialog(widget_pool["start_time_picker"])
+
+
+    def on_end_time_picked(e):
+        t = e.control.value
+        if t is not None:
+            widget_pool["txt_admin_end_time"].value = t.strftime("%H:%M")
+            myupdate(page)
+
+
+    def on_open_end_time(e):
+        if widget_pool["txt_admin_end_time"].value:
+            try:
+                t = datetime.strptime(widget_pool["txt_admin_end_time"].value.strip(), "%H:%M").time()
+                widget_pool["end_time_picker"].value = t
+            except ValueError:
+                pass
+        if widget_pool["end_time_picker"] in page._dialogs.controls:
+            page._remove_dialog(widget_pool["end_time_picker"])
+        page.show_dialog(widget_pool["end_time_picker"])
+
+
     async def on_admin_session_changed(e):
         val = widget_pool["dd_admin_sessions"].value
         if not val or val == NEW_SESSION_KEY:
             widget_pool["txt_admin_atelier"].value = ""
             widget_pool["txt_admin_date"].value = ""
+            widget_pool["txt_admin_start_time"].value = ""
+            widget_pool["txt_admin_end_time"].value = ""
             widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
             widget_pool["date_picker"].value = None
+            widget_pool["start_time_picker"].value = None
+            widget_pool["end_time_picker"].value = None
             widget_pool["btn_admin_delete"].disabled = True
             widget_pool["btn_admin_save"].content = "Créer"
         else:
@@ -653,8 +719,12 @@ async def flet_main(page: ft.Page):
                 if sess:
                     widget_pool["txt_admin_atelier"].value = sess.atelier or ""
                     widget_pool["txt_admin_date"].value = sess.date.strftime("%d/%m/%Y") if sess.date else ""
+                    widget_pool["txt_admin_start_time"].value = sess.start_time.strftime("%H:%M") if sess.start_time else ""
+                    widget_pool["txt_admin_end_time"].value = sess.end_time.strftime("%H:%M") if sess.end_time else ""
                     widget_pool["txt_admin_capacity"].value = str(sess.capacity) if sess.capacity is not None else DEFAULT_CAPACITY
                     widget_pool["date_picker"].value = sess.date if sess.date else None
+                    widget_pool["start_time_picker"].value = sess.start_time if sess.start_time else None
+                    widget_pool["end_time_picker"].value = sess.end_time if sess.end_time else None
                     widget_pool["btn_admin_delete"].disabled = False
                     widget_pool["btn_admin_save"].content = "Sauver"
 
@@ -663,16 +733,24 @@ async def flet_main(page: ft.Page):
                 else:
                     widget_pool["txt_admin_atelier"].value = ""
                     widget_pool["txt_admin_date"].value = ""
+                    widget_pool["txt_admin_start_time"].value = ""
+                    widget_pool["txt_admin_end_time"].value = ""
                     widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
                     widget_pool["date_picker"].value = None
+                    widget_pool["start_time_picker"].value = None
+                    widget_pool["end_time_picker"].value = None
                     widget_pool["btn_admin_delete"].disabled = True
                     widget_pool["btn_admin_save"].content = "Créer"
             except (ValueError, Exception) as err:
                 logger.error(f"Erreur lors de la récupération de la session #{val}: {err}")
                 widget_pool["txt_admin_atelier"].value = ""
                 widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_start_time"].value = ""
+                widget_pool["txt_admin_end_time"].value = ""
                 widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
                 widget_pool["date_picker"].value = None
+                widget_pool["start_time_picker"].value = None
+                widget_pool["end_time_picker"].value = None
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
             finally:
@@ -701,6 +779,8 @@ async def flet_main(page: ft.Page):
             widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
             widget_pool["txt_admin_atelier"].value = ""
             widget_pool["txt_admin_date"].value = ""
+            widget_pool["txt_admin_start_time"].value = ""
+            widget_pool["txt_admin_end_time"].value = ""
             widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
             widget_pool["btn_admin_delete"].disabled = True
             widget_pool["btn_admin_save"].content = "Créer"
@@ -745,6 +825,34 @@ async def flet_main(page: ft.Page):
                 myupdate(page)
                 return
 
+        start_time_val = None
+        start_time_str = (widget_pool["txt_admin_start_time"].value or "").strip()
+        if start_time_str:
+            try:
+                start_time_val = datetime.strptime(start_time_str, "%H:%M").time()
+            except ValueError:
+                widget_pool["status_text"].value = "Format d'heure de début invalide (HH:MM)."
+                widget_pool["status_text"].color = ft.Colors.RED
+                myupdate(page)
+                return
+
+        end_time_val = None
+        end_time_str = (widget_pool["txt_admin_end_time"].value or "").strip()
+        if end_time_str:
+            try:
+                end_time_val = datetime.strptime(end_time_str, "%H:%M").time()
+            except ValueError:
+                widget_pool["status_text"].value = "Format d'heure de fin invalide (HH:MM)."
+                widget_pool["status_text"].color = ft.Colors.RED
+                myupdate(page)
+                return
+
+        if start_time_val and end_time_val and start_time_val > end_time_val:
+            widget_pool["status_text"].value = "L'heure de début doit être antérieure à l'heure de fin."
+            widget_pool["status_text"].color = ft.Colors.RED
+            myupdate(page)
+            return
+
         created_session_id = None
         db = SessionLocal()
         try:
@@ -756,6 +864,8 @@ async def flet_main(page: ft.Page):
                     schemas.SessionCreate(
                         atelier=atelier_val,
                         date=date_val,
+                        start_time=start_time_val,
+                        end_time=end_time_val,
                         capacity=capacity_val
                     )
                 )
@@ -765,6 +875,8 @@ async def flet_main(page: ft.Page):
                 widget_pool["status_text"].color = ft.Colors.GREEN_700
                 widget_pool["txt_admin_atelier"].value = ""
                 widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_start_time"].value = ""
+                widget_pool["txt_admin_end_time"].value = ""
                 widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
                 widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
                 widget_pool["btn_admin_delete"].disabled = True
@@ -777,6 +889,8 @@ async def flet_main(page: ft.Page):
                     session_id=session_id,
                     atelier=atelier_val,
                     date=date_val,
+                    start_time=start_time_val,
+                    end_time=end_time_val,
                     capacity=capacity_val
                 )
                 if updated:
@@ -1066,6 +1180,8 @@ async def flet_main(page: ft.Page):
                 widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
                 widget_pool["txt_admin_atelier"].value = ""
                 widget_pool["txt_admin_date"].value = ""
+                widget_pool["txt_admin_start_time"].value = ""
+                widget_pool["txt_admin_end_time"].value = ""
                 widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
@@ -1205,6 +1321,34 @@ async def flet_main(page: ft.Page):
                 on_click=on_open_calendar
             )
         )
+        widget_pool["txt_admin_start_time"] = ft.TextField(
+            label="Début",
+            hint_text="HH:MM",
+            width=170,
+            suffix=ft.IconButton(
+                icon=ft.Icons.ACCESS_TIME,
+                tooltip="Sélectionner l'heure de début",
+                on_click=on_open_start_time
+            )
+        )
+        widget_pool["txt_admin_end_time"] = ft.TextField(
+            label="Fin",
+            hint_text="HH:MM",
+            width=170,
+            suffix=ft.IconButton(
+                icon=ft.Icons.ACCESS_TIME,
+                tooltip="Sélectionner l'heure de fin",
+                on_click=on_open_end_time
+            )
+        )
+        admin_times_row = ft.Row(
+            controls=[
+                widget_pool["txt_admin_start_time"],
+                widget_pool["txt_admin_end_time"],
+            ],
+            width=350,
+            spacing=10,
+        )
         widget_pool["txt_admin_capacity"] = ft.TextField(
             label="Capacité max de l'atelier *",
             value=DEFAULT_CAPACITY,
@@ -1315,6 +1459,18 @@ async def flet_main(page: ft.Page):
             cancel_text="Annuler",
             help_text="Sélectionner la date de l'atelier"
         )
+        widget_pool["start_time_picker"] = ft.TimePicker(
+            confirm_text="Valider",
+            cancel_text="Annuler",
+            help_text="Sélectionner l'heure de début",
+            on_change=on_start_time_picked,
+        )
+        widget_pool["end_time_picker"] = ft.TimePicker(
+            confirm_text="Valider",
+            cancel_text="Annuler",
+            help_text="Sélectionner l'heure de fin",
+            on_change=on_end_time_picked,
+        )
 
         # Dialogue de confirmation pour la suppression de session
         widget_pool["dlg_confirm_content"] = ft.Text("", size=14)
@@ -1389,6 +1545,7 @@ async def flet_main(page: ft.Page):
             widget_pool["dd_admin_sessions"],
             widget_pool["txt_admin_atelier"],
             widget_pool["txt_admin_date"],
+            admin_times_row,
             widget_pool["txt_admin_capacity"],
             admin_actions_row,
         ], spacing=12, visible=False)

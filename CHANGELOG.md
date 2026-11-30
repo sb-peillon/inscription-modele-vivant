@@ -73,6 +73,7 @@ if self.__session:
 ## Added
 * Sélection automatique du nouvel onglet et défilement lorsqu'un administrateur crée une session d'atelier
 * Sélection automatique de la bonne liste d'inscrits et défilement quand on s'enregistre à une session (inscription déjà existante ou pas)
+* Heures de début et de fin de session: SQL TIME type
 
 ### Changed
 * Refactoring complet du code de gui.py

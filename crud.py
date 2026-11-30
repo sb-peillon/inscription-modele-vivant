@@ -117,6 +117,8 @@ def create_session(db: Session, session: schemas.SessionCreate):
     db_session = models.Session(
         atelier=session.atelier,
         date=session.date,
+        start_time=session.start_time,
+        end_time=session.end_time,
         capacity=session.capacity
     )
     db.add(db_session)
@@ -124,13 +126,15 @@ def create_session(db: Session, session: schemas.SessionCreate):
     db.refresh(db_session)
     return db_session
 
-def update_session(db: Session, session_id: int, atelier: str = None, date = None, capacity: int = None):
+def update_session(db: Session, session_id: int, atelier: str = None, date = None, start_time = None, end_time = None, capacity: int = None):
     db_session = get_session_by_id(db, session_id)
     if not db_session:
         return None
     if atelier is not None:
         db_session.atelier = atelier
     db_session.date = date
+    db_session.start_time = start_time
+    db_session.end_time = end_time
     if capacity is not None:
         db_session.capacity = capacity
     db.commit()
