@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 NEW_SESSION_KEY = "<Nouvelle>"
 DEFAULT_CAPACITY = "10" # String
+DEFAULT_HEIGHT = 50
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -183,13 +184,13 @@ async def flet_main(page: ft.Page):
 
     # Auto-complétion dès que l'adresse email est saisie ou modifiée
     def on_email_changed(e):
-        print("on_email_changed()", widget_pool["txt_email"].value)
+        # print("on_email_changed()", widget_pool["txt_email"].value)
         email_val = (widget_pool["txt_email"].value or "").strip().lower()
         if "@" in email_val and "." in email_val[email_val.index("@"):]:
             db = SessionLocal()
             try:
                 user = crud.get_user_by_email(db, email_val)
-                print("after crud.get_user_by_email)", user)
+                # print("after crud.get_user_by_email)", user)
                 if user:
                     widget_pool["txt_prenom"].value = user.prenom or ""
                     widget_pool["txt_nom"].value = user.nom or ""
@@ -697,6 +698,19 @@ async def flet_main(page: ft.Page):
         if widget_pool["end_time_picker"] in page._dialogs.controls:
             page._remove_dialog(widget_pool["end_time_picker"])
         page.show_dialog(widget_pool["end_time_picker"])
+
+
+    async def on_session_changed(e):
+        # to select tab
+        val = widget_pool["dd_session"].value
+        db = SessionLocal()
+        try:
+            sess = crud.get_session_by_id(db, int(val))
+            if sess:
+               await load_data(selected_session_id=sess.id)
+        finally:
+            db.close()
+        myupdate(page)
 
 
     async def on_admin_session_changed(e):
@@ -1252,7 +1266,7 @@ async def flet_main(page: ft.Page):
     #     widget_pool["txt_nom"].value = state["nom"]
     #     widget_pool["txt_tel"].value = state["tel"]
 
-    async def build_view():
+    async def build_controls():
         page.controls.clear()
 
         # -- ISOLATED WIDGETS ---
@@ -1280,6 +1294,7 @@ async def flet_main(page: ft.Page):
             filled=True,
             bgcolor=ft.Colors.GREY_200,
         )
+        widget_pool["dd_session"].on_select = on_session_changed
 
         btn_submit = ft.Button(
             "S'inscrire",
@@ -1315,6 +1330,7 @@ async def flet_main(page: ft.Page):
             label="Date de l'atelier",
             hint_text="JJ/MM/AAAA",
             width=350,
+            height=DEFAULT_HEIGHT,
             suffix=ft.IconButton(
                 icon=ft.Icons.CALENDAR_MONTH,
                 tooltip="Ouvrir le calendrier",
@@ -1325,6 +1341,7 @@ async def flet_main(page: ft.Page):
             label="Début",
             hint_text="HH:MM",
             width=170,
+            height=DEFAULT_HEIGHT,
             suffix=ft.IconButton(
                 icon=ft.Icons.ACCESS_TIME,
                 tooltip="Sélectionner l'heure de début",
@@ -1335,6 +1352,7 @@ async def flet_main(page: ft.Page):
             label="Fin",
             hint_text="HH:MM",
             width=170,
+            height=DEFAULT_HEIGHT,
             suffix=ft.IconButton(
                 icon=ft.Icons.ACCESS_TIME,
                 tooltip="Sélectionner l'heure de fin",
@@ -1580,6 +1598,11 @@ async def flet_main(page: ft.Page):
         page.add(widget_pool["main_column"])
         myupdate(page)
 
+    def redraw(page: ft.Page):
+        # correct way to do after reconnection (according to Flet AI)
+        page.clean()
+        page.add(ft.Column(controls=built_controls)) # built_controls is a list of all controls/widgets
+        page.update()
 
     # Synchronisation temps réel multi-clients
     async def on_broadcast(message):
@@ -1649,8 +1672,10 @@ async def flet_main(page: ft.Page):
             # page.clean()
             # page.add(widget_pool["main_column"])
             
-            # await build_view() # includes load_data()
+            # page.clean()
+            # await build_controls() # includes load_data()
             await load_data()
+
             # apply_state_to_widgets()
             page.pubsub.subscribe(on_broadcast)
             myupdate(page)
@@ -1664,8 +1689,8 @@ async def flet_main(page: ft.Page):
 
     # Here we build page
     ####################
-    await build_view() # includes load_data()
+    await build_controls() # includes load_data()
     page.pubsub.subscribe(on_broadcast)
-    page.on_disconnect = on_page_disconnect
     page.on_connect = on_page_connect
+    page.on_disconnect = on_page_disconnect
     # print(page.views)
