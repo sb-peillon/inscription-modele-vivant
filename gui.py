@@ -114,10 +114,10 @@ async def flet_main(page: ft.Page):
     # reference state of forms
     ##########################
     state = {
+        "is_connected": True,
         "prenom": "",
         "nom": "",
         "tel": "",
-        "is_connected": True,
     }
     context_pool = {
         # État booléen du mode administrateur
@@ -135,11 +135,11 @@ async def flet_main(page: ft.Page):
 
     widget_pool = {
         # Isolated widgets
+        "dd_session": None,
         "txt_email": None,
         "txt_prenom": None,
         "txt_nom": None,
         "txt_tel": None,
-        "dd_session": None,
 
         "tab_bar": None,
         "tab_bar_view": None,
@@ -606,11 +606,11 @@ async def flet_main(page: ft.Page):
                 is_existing = False
 
                 # Reset form inputs
+                widget_pool["dd_session"].value = None
                 widget_pool["txt_email"].value = ""
                 widget_pool["txt_prenom"].value = ""
                 widget_pool["txt_nom"].value = ""
                 widget_pool["txt_tel"].value = ""
-                widget_pool["dd_session"].value = None
                 context_pool["real_telephone"] = None
                 context_pool["autocompleted_email"] = None
 
@@ -1201,6 +1201,7 @@ async def flet_main(page: ft.Page):
                     f"[ADMIN_AUTH] Connexion admin RÉUSSIE depuis l'IP {client_ip}."
                 )
                 context_pool["is_admin"] = True
+                widget_pool["dd_session"].value = None
                 widget_pool["txt_email"].value = "" # contain password
                 context_pool["autocompleted_email"] = None
                 widget_pool["status_text"].value = "Mode administrateur activé."
@@ -1294,7 +1295,7 @@ async def flet_main(page: ft.Page):
             label="Adresse Email *",
             width=350,
             hint_text="Entrez votre email pour auto-compléter",
-            autofocus=True
+            # autofocus=True
         )
         widget_pool["txt_email"].on_change = on_email_changed
         widget_pool["txt_email"].on_submit = on_email_changed
@@ -1567,11 +1568,11 @@ async def flet_main(page: ft.Page):
         # Formulaire d'inscription : Email -> Prénom -> Nom -> Téléphone -> Session (mode normal)
         widget_pool["registration_form"] = ft.Column([
             ft.Text("Formulaire d'inscription", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
+            widget_pool["dd_session"],
             widget_pool["txt_email"],
             widget_pool["txt_prenom"],
             widget_pool["txt_nom"],
             widget_pool["txt_tel"],
-            widget_pool["dd_session"],
             actions_row,
         ], spacing=12, visible=True)
 
@@ -1666,14 +1667,21 @@ async def flet_main(page: ft.Page):
         # blocking appears when existing email is filled-in
         # or issue with widget_pool["txt_email"].on_change ?
         # These lines don't work if placed in on_page_connect()
+        widget_pool["dd_session"].value = None
         widget_pool["txt_email"].value = ""
         widget_pool["txt_prenom"].value = ""
         widget_pool["txt_nom"].value = ""
         widget_pool["txt_tel"].value = ""
-        widget_pool["dd_session"].value = None
         context_pool["real_telephone"] = None
         widget_pool["status_text"].value = ""
         context_pool["autocompleted_email"] = None
+
+        widget_pool["main_tables"].clear()
+        widget_pool["wait_tables"].clear()
+        widget_pool["wait_containers"].clear()
+        widget_pool["tab_scroll_cols"].clear()
+        widget_pool["tab_bar"].tabs.clear()
+        widget_pool["tab_bar_view"].controls.clear()
 
 
     async def on_page_connect(e):
