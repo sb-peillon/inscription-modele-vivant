@@ -936,7 +936,7 @@ async def flet_main(page: ft.Page):
                 except Exception:
                     pass
 
-    def on_admin_delete_click(e):
+    def on_admin_session_delete_click(e):
         if not widget_pool["dd_admin_sessions"].value or widget_pool["dd_admin_sessions"].value == NEW_SESSION_KEY:
             widget_pool["status_text"].value = "Veuillez sélectionner une session existante à supprimer."
             widget_pool["status_text"].color = ft.Colors.RED
@@ -977,7 +977,7 @@ async def flet_main(page: ft.Page):
             notifs = crud.get_pending_or_failed_notifications(db)
             mail_tasks = []
             for n in notifs:
-                if n.user and n.user.email and n.session:
+                if n.user and n.user.email and n.session and is_session_not_past(n.session):
                     mail_tasks.append({
                         "notif_id": n.id,
                         "to_email": n.user.email,
@@ -1123,7 +1123,10 @@ async def flet_main(page: ft.Page):
     def on_admin_notify_click(e):
         db = SessionLocal()
         try:
-            notifs = crud.get_pending_or_failed_notifications(db)
+            notifs = [
+                n for n in crud.get_pending_or_failed_notifications(db)
+                if n.user and n.user.email and n.session and is_session_not_past(n.session)
+            ]
             count = len(notifs)
         finally:
             db.close()
@@ -1433,7 +1436,7 @@ async def flet_main(page: ft.Page):
                 },
             ),
             # icon_size=45,
-            on_click=on_admin_delete_click,
+            on_click=on_admin_session_delete_click,
             disabled=True,
         )
 

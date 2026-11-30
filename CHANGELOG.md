@@ -80,6 +80,7 @@ if self.__session:
 * Inversion prénom et nom dans les tables pour cohérence avec formulaire
 * Lors d'une suppression d'inscrit, affiche l'ordre dans la liste au lieu du user_id
 * Changed SQL 'date DATETIME' to 'data DATE'
+* L'envoi de mails de notification ne se fait que si les sessions correspondantes ne sont pas passées
 
 ### Fixed
 * Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi
