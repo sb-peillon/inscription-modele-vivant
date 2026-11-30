@@ -3,11 +3,10 @@
 Les modifications notables du projet sont documentées dans ce fichier.
 
 TODO:
-pb accumulation des mails qd modif du contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
-Supprimer les notifs non envoyées quand une session est supprimée.  
+Pb accumulation mails qd modif du contenu d'une session pour diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  -> mail de mise à jour et non mail de nouvel atelier  
   
 
-Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi (car il remplit d'autres TextField) -> source exacte non trouvée.
+Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi (car il remplit d'autres TextField) -> source exacte non trouvée.  
 ```python
 async def rafraichir_interface(page: ft.Page):
     try:

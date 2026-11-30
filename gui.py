@@ -238,16 +238,16 @@ async def flet_main(page: ft.Page):
 
     def create_table(is_waitlist=False):
         cols = [
-            ft.DataColumn(ft.Text("Rang" if is_waitlist else "N°")),
-            ft.DataColumn(ft.Text("Prénom")),
-            ft.DataColumn(ft.Text("Nom")),
+            ft.DataColumn(ft.Text("Rang" if is_waitlist else "N°", weight=ft.FontWeight.BOLD)),
+            ft.DataColumn(ft.Text("Prénom", weight=ft.FontWeight.BOLD)),
+            ft.DataColumn(ft.Text("Nom", weight=ft.FontWeight.BOLD)),
         ]
         if context_pool["is_admin"]:
-            cols.append(ft.DataColumn(ft.Text("Email")))
-            cols.append(ft.DataColumn(ft.Text("Téléphone")))
-        cols.append(ft.DataColumn(ft.Text("Date")))
+            cols.append(ft.DataColumn(ft.Text("Email", weight=ft.FontWeight.BOLD)))
+            cols.append(ft.DataColumn(ft.Text("Téléphone", weight=ft.FontWeight.BOLD)))
+        cols.append(ft.DataColumn(ft.Text("Date", weight=ft.FontWeight.BOLD)))
         if context_pool["is_admin"]:
-            cols.append(ft.DataColumn(ft.Text("Action")))
+            cols.append(ft.DataColumn(ft.Text("Action", weight=ft.FontWeight.BOLD)))
         return ft.DataTable(
             column_spacing=18,
             columns=cols,
@@ -273,7 +273,8 @@ async def flet_main(page: ft.Page):
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
                 time_lbl = ""
                 if s.start_time:
-                    time_lbl = f" ({s.start_time.strftime('%H:%M')}" + (f"-{s.end_time.strftime('%H:%M')}" if s.end_time else "") + ")"
+                    # time_lbl = f" ({s.start_time.strftime('%H:%M')}" + (f"-{s.end_time.strftime('%H:%M')}" if s.end_time else "") + ")"
+                    time_lbl = f" - {s.start_time.strftime('%H:%M')}"
                 dd_options.append(
                     ft.dropdown.Option(
                         key=str(s.id),
@@ -300,7 +301,8 @@ async def flet_main(page: ft.Page):
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
                 time_lbl = ""
                 if s.start_time:
-                    time_lbl = f" ({s.start_time.strftime('%H:%M')}" + (f"-{s.end_time.strftime('%H:%M')}" if s.end_time else "") + ")"
+                    #time_lbl = f" ({s.start_time.strftime('%H:%M')}" + (f"-{s.end_time.strftime('%H:%M')}" if s.end_time else "") + ")"
+                    time_lbl = f" - {s.start_time.strftime('%H:%M')}"
                 admin_opts.append(ft.dropdown.Option(key=str(s.id), text=f"{s.atelier}{date_lbl}{time_lbl}"))
             widget_pool["dd_admin_sessions"].options = admin_opts
 
@@ -499,9 +501,10 @@ async def flet_main(page: ft.Page):
                 # Titre de l'onglet avec résumé et date sous le nom
                 date_line = f"\n{sess.date.strftime('%d/%m/%Y')}" if sess.date else ""
                 if sess.start_time:
-                    time_str = f" {sess.start_time.strftime('%H:%M')}"
-                    if sess.end_time:
-                        time_str += f"-{sess.end_time.strftime('%H:%M')}"
+                    # time_str = f" {sess.start_time.strftime('%H:%M')}"
+                    # if sess.end_time:
+                    #     time_str += f"-{sess.end_time.strftime('%H:%M')}"
+                    time_str = f" - {sess.start_time.strftime('%H:%M')}"
                     date_line += time_str
                 tab_label = f"{sess.atelier} ({len(main_regs)}/{capacity})"
                 if wait_regs:
@@ -978,13 +981,23 @@ async def flet_main(page: ft.Page):
             mail_tasks = []
             for n in notifs:
                 if n.user and n.user.email and n.session and is_session_not_past(n.session):
+                    time_str = "Heure à préciser"
+                    if n.session.start_time:
+                        s_time = n.session.start_time.strftime("%H:%M") if hasattr(n.session.start_time, "strftime") else str(n.session.start_time)
+                        if n.session.end_time:
+                            e_time = n.session.end_time.strftime("%H:%M") if hasattr(n.session.end_time, "strftime") else str(n.session.end_time)
+                            time_str = f"{s_time} - {e_time}"
+                        else:
+                            time_str = s_time
+
                     mail_tasks.append({
                         "notif_id": n.id,
                         "to_email": n.user.email,
                         "prenom": n.user.prenom or "",
                         "nom": n.user.nom or "",
                         "atelier": n.session.atelier or "Atelier de modèle vivant",
-                        "date_str": n.session.date.strftime("%d/%m/%Y") if n.session.date else "Date à préciser",
+                        "date_str": n.session.date.strftime("%d/%m/%Y") if (n.session.date and hasattr(n.session.date, "strftime")) else "Date à préciser",
+                        "time_str": time_str,
                         "capacity": n.session.capacity or int(DEFAULT_CAPACITY),
                     })
         finally:
@@ -1068,6 +1081,7 @@ async def flet_main(page: ft.Page):
                 f"Une session d'atelier de modèle vivant a été programmée :\n"
                 f" - Atelier : {task['atelier']}\n"
                 f" - Date de l'atelier : {task['date_str']}\n"
+                f" - Heure de l'atelier : {task['time_str']}\n"
                 f" - Capacité : {task['capacity']} places\n\n"
                 f"Pour vous inscrire, rendez-vous dès maintenant sur le site web :\n"
                 f"{site_url}\n"
@@ -1094,6 +1108,7 @@ async def flet_main(page: ft.Page):
                 "      <div style='background-color: #e8f5e9; border-left: 4px solid #4caf50; padding: 12px 16px; margin: 20px 0;'>\n"
                 f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Atelier :</strong> {task['atelier']}</p>\n" # color: #2e7d32
                 f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Date de l'atelier :</strong> {task['date_str']}</p>\n"
+                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Heure de l'atelier :</strong> {task['time_str']}</p>\n"
                 f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Capacité :</strong> {task['capacity']} places</p>\n"
                 "      </div>\n"
                 "      <div style='text-align: center; margin: 25px 0;'>\n"
@@ -1132,7 +1147,7 @@ async def flet_main(page: ft.Page):
             db.close()
 
         if count == 0:
-            widget_pool["status_text"].value = "Aucune notification en attente ou en échec à envoyer."
+            widget_pool["status_text"].value = "Aucune notification en attente ou en échec à (r)envoyer."
             widget_pool["status_text"].color = ft.Colors.BLUE_700
             myupdate(page)
             return
