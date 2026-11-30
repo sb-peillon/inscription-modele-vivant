@@ -68,7 +68,7 @@ if self.__session:
     )
 ```
 
-# v0.5.1 - 2026-11-26
+# v0.6.0 - 2026-11-30
 
 ## Added
 * Sélection automatique du nouvel onglet et défilement lorsqu'un administrateur crée une session d'atelier
@@ -78,6 +78,7 @@ if self.__session:
 * Refactoring complet du code de gui.py
 * Inversion prénom et nom dans les tables pour cohérence avec formulaire
 * Lors d'une suppression d'inscrit, affiche l'ordre dans la liste au lieu du user_id
+* Changed SQL 'date DATETIME' to 'data DATE'
 
 ### Fixed
 * Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi

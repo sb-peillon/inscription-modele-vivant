@@ -65,13 +65,15 @@ def is_session_not_past(s) -> bool:
         tz_name = os.getenv("APP_TIMEZONE") or os.getenv("TIMEZONE") or "Europe/Paris"
         tz = ZoneInfo(tz_name)
         today = datetime.now(tz).date()
-        if s.date.tzinfo is not None:
-            sess_date = s.date.astimezone(tz).date()
-        else:
-            sess_date = s.date.date()
     except Exception:
         today = datetime.now().date()
-        sess_date = s.date.date()
+
+    if isinstance(s.date, datetime):
+        sess_date = s.date.astimezone(tz).date() if s.date.tzinfo is not None else s.date.date()
+    elif isinstance(s.date, date):
+        sess_date = s.date
+    else:
+        return True
     return sess_date >= today
 
 def myupdate(page: ft.Page):
@@ -276,9 +278,12 @@ async def flet_main(page: ft.Page):
 
             # Update admin sessions dropdown (de la plus récente à la plus ancienne, avec '<Nouvelle>' en tête)
             def session_recency_key(s):
-                d = s.date if s.date else (s.created_at or datetime.min)
-                if d.tzinfo:
-                    d = d.replace(tzinfo=None)
+                if s.date:
+                    d = s.date if isinstance(s.date, date) and not isinstance(s.date, datetime) else s.date.date()
+                elif s.created_at:
+                    d = s.created_at.date()
+                else:
+                    d = date.min
                 return (d, s.id)
 
             sorted_sessions = sorted(sessions, key=session_recency_key, reverse=True)
@@ -733,7 +738,7 @@ async def flet_main(page: ft.Page):
         date_str = (widget_pool["txt_admin_date"].value or "").strip()
         if date_str:
             try:
-                date_val = datetime.strptime(date_str, "%d/%m/%Y")
+                date_val = datetime.strptime(date_str, "%d/%m/%Y").date()
             except ValueError:
                 widget_pool["status_text"].value = "Format de date invalide. Utilisez le calendrier ou le format JJ/MM/AAAA."
                 widget_pool["status_text"].color = ft.Colors.RED

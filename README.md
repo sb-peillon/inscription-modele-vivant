@@ -167,7 +167,7 @@ CREATE TABLE users (
 CREATE TABLE sessions (
 	id INTEGER NOT NULL, 
 	atelier VARCHAR NOT NULL,  -- pose courte, pose longue, portrait
-	date DATETIME,             -- date de la scéance
+	date DATE,                 -- date de la séance
 	capacity INTEGER NOT NULL, -- nombre max de participants avant liste d'attente
 	created_at DATETIME, 
 	PRIMARY KEY (id)
