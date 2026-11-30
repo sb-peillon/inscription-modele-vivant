@@ -4,10 +4,11 @@ Les modifications notables du projet sont documentées dans ce fichier.
 
 TODO:
 pb accumulation des mails qd modif du contenu d'une session. Pb ou pas pb en fin de compte car diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  
-qd on supprime qqn, le numéro affiché n'est pas cohérent pour un utilisateur (user_id ?)  
+Supprimer les notifs non envoyées quand une session est supprimée.  
+  
 
-Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi -> source exacte non trouvée. Lien avec initialisation SQL ? bloqie email saisie existe dasn la base. Weird
-```
+Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi (car il remplit d'autres TextField) -> source exacte non trouvée.
+```python
 async def rafraichir_interface(page: ft.Page):
     try:
         if page.connected:
@@ -17,7 +18,7 @@ async def rafraichir_interface(page: ft.Page):
         print(f"Le navigateur est probablement en veille : {e}")
 ```
 
-```
+```python
     # Drapeau de sécurité
     page.autoriser_affichage = True
 
@@ -74,12 +75,15 @@ if self.__session:
 * Sélection automatique de la bonne liste d'inscrits et défilement quand on s'enregistre à une session (inscription déjà existante ou pas)
 
 ### Changed
+* Refactoring complet du code de gui.py
 * Inversion prénom et nom dans les tables pour cohérence avec formulaire
+* Lors d'une suppression d'inscrit, affiche l'ordre dans la liste au lieu du user_id
 
 ### Fixed
 * Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi
 * Bug DatePicker dans Docker qui doit paramétrer le fuseau horaire local avec TZ
 * Possibilité de mettre à jour les noms, prénoms et téléphone d'un utilisateur existant
+* 0 session bug
 
 ---
 

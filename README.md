@@ -29,6 +29,15 @@ L'interface GUI est dynamique et reflête toute modication extérieure en temps-
 
 * **Stephane Peillon** - [@votre_github](https://github.com)
 
+## License
+
+Copyright © 2026 Stéphane Peillon.
+
+Ce projet est distribué sous licence
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Toute redistribution ou modification doit conserver
+l'attribution à l'auteur original et signaler les modifications.
 
 ## Coding environment
 Le projet a été réalisé avec l'IDE VSCodium et python 3.13

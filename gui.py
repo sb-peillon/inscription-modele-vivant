@@ -309,7 +309,7 @@ async def flet_main(page: ft.Page):
             existing_tabs_keys = list(widget_pool["main_tables"].keys())
             current_session_ids = [s.id for s in sessions]
 
-            if set(existing_tabs_keys) != set(current_session_ids):
+            if set(existing_tabs_keys) != set(current_session_ids) or len(widget_pool["tab_bar"].tabs) == 0:
                 widget_pool["main_tables"].clear()
                 widget_pool["wait_tables"].clear()
                 widget_pool["wait_containers"].clear()
@@ -317,50 +317,63 @@ async def flet_main(page: ft.Page):
                 widget_pool["tab_bar"].tabs.clear()
                 widget_pool["tab_bar_view"].controls.clear()
 
-                for sess in sessions:
-                    tbl_main = create_table(is_waitlist=False)
-                    tbl_wait = create_table(is_waitlist=True)
-                    widget_pool["main_tables"][sess.id] = tbl_main
-                    widget_pool["wait_tables"][sess.id] = tbl_wait
+                if sessions:
+                    for sess in sessions:
+                        tbl_main = create_table(is_waitlist=False)
+                        tbl_wait = create_table(is_waitlist=True)
+                        widget_pool["main_tables"][sess.id] = tbl_main
+                        widget_pool["wait_tables"][sess.id] = tbl_wait
 
-                    wait_box = ft.Column([
-                        ft.Row([
-                            ft.Icon(ft.Icons.HOURGLASS_TOP, color=ft.Colors.ORANGE_800, size=20),
-                            ft.Text("Liste d'attente", weight=ft.FontWeight.BOLD, size=16, color=ft.Colors.ORANGE_900),
-                        ], spacing=8),
-                        ft.Row([tbl_wait], scroll=ft.ScrollMode.AUTO)
-                    ], visible=False, spacing=10)
-                    widget_pool["wait_containers"][sess.id] = wait_box
+                        wait_box = ft.Column([
+                            ft.Row([
+                                ft.Icon(ft.Icons.HOURGLASS_TOP, color=ft.Colors.ORANGE_800, size=20),
+                                ft.Text("Liste d'attente", weight=ft.FontWeight.BOLD, size=16, color=ft.Colors.ORANGE_900),
+                            ], spacing=8),
+                            ft.Row([tbl_wait], scroll=ft.ScrollMode.AUTO)
+                        ], visible=False, spacing=10)
+                        widget_pool["wait_containers"][sess.id] = wait_box
 
-                    tab_scroll_col = ft.Column([
-                        ft.Row([
-                            ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.GREEN_700, size=20),
-                            ft.Text("Inscrits confirmés (Places principales)", weight=ft.FontWeight.BOLD, size=16, color=ft.Colors.GREEN_900),
-                        ], spacing=8),
-                        ft.Row([tbl_main], scroll=ft.ScrollMode.AUTO),
-                        ft.Divider(height=20),
-                        wait_box
-                    ], scroll=ft.ScrollMode.AUTO)
-                    widget_pool["tab_scroll_cols"][sess.id] = tab_scroll_col
+                        tab_scroll_col = ft.Column([
+                            ft.Row([
+                                ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.GREEN_700, size=20),
+                                ft.Text("Inscrits confirmés (Places principales)", weight=ft.FontWeight.BOLD, size=16, color=ft.Colors.GREEN_900),
+                            ], spacing=8),
+                            ft.Row([tbl_main], scroll=ft.ScrollMode.AUTO),
+                            ft.Divider(height=20),
+                            wait_box
+                        ], scroll=ft.ScrollMode.AUTO)
+                        widget_pool["tab_scroll_cols"][sess.id] = tab_scroll_col
 
-                    tab_content = ft.Container(
-                        content=tab_scroll_col,
-                        padding=10
-                    )
+                        tab_content = ft.Container(
+                            content=tab_scroll_col,
+                            padding=10
+                        )
 
-                    tab_text = f"{sess.atelier}"
-                    if sess.date:
-                        tab_text += f"\n{sess.date.strftime('%d/%m/%Y')}"
+                        tab_text = f"{sess.atelier}"
+                        if sess.date:
+                            tab_text += f"\n{sess.date.strftime('%d/%m/%Y')}"
+                        widget_pool["tab_bar"].tabs.append(
+                            ft.Tab(
+                                label=tab_text,
+                            )
+                        )
+                        widget_pool["tab_bar_view"].controls.append(tab_content)
+
+                    widget_pool["tabs_control"].length = len(sessions)
+                    if widget_pool["tabs_control"].selected_index is None or widget_pool["tabs_control"].selected_index >= len(sessions):
+                        widget_pool["tabs_control"].selected_index = max(0, len(sessions) - 1)
+                else:
                     widget_pool["tab_bar"].tabs.append(
-                        ft.Tab(
-                            label=tab_text,
+                        ft.Tab(label="Aucune session")
+                    )
+                    widget_pool["tab_bar_view"].controls.append(
+                        ft.Container(
+                            content=ft.Text("Aucun atelier programmé pour le moment.", italic=True, size=14, color=ft.Colors.GREY_600),
+                            padding=20
                         )
                     )
-                    widget_pool["tab_bar_view"].controls.append(tab_content)
-
-                widget_pool["tabs_control"].length = len(sessions)
-                if widget_pool["tabs_control"].selected_index is None or widget_pool["tabs_control"].selected_index >= len(sessions):
-                    widget_pool["tabs_control"].selected_index = max(0, len(sessions) - 1)
+                    widget_pool["tabs_control"].length = 1
+                    widget_pool["tabs_control"].selected_index = 0
 
             # Reset table rows
             for tbl in widget_pool["main_tables"].values():
@@ -376,12 +389,13 @@ async def flet_main(page: ft.Page):
                 main_regs = regs[:capacity]
                 wait_regs = regs[capacity:]
 
-                def on_make_delete_handler(r_id):
+                def on_make_delete_handler(r_id, order_display=None):
                     async def delete_click(e):
                         db_del = SessionLocal()
                         try:
                             crud.delete_registration(db_del, r_id)
-                            widget_pool["status_text"].value = f"Inscription #{r_id} supprimée avec succès."
+                            disp = order_display if order_display else f"#{r_id}"
+                            widget_pool["status_text"].value = f"Inscription {disp} supprimée avec succès."
                             widget_pool["status_text"].color = ft.Colors.ORANGE_700
                         finally:
                             db_del.close()
@@ -415,7 +429,7 @@ async def flet_main(page: ft.Page):
                                     icon=ft.Icons.DELETE,
                                     icon_color=ft.Colors.RED_400,
                                     tooltip="Supprimer l'inscription",
-                                    on_long_press=on_make_delete_handler(reg.id)
+                                    on_long_press=on_make_delete_handler(reg.id, f"#{idx}")
                                 )
                     )
                         )
@@ -447,7 +461,7 @@ async def flet_main(page: ft.Page):
                                     icon=ft.Icons.DELETE,
                                     icon_color=ft.Colors.RED_400,
                                     tooltip="Supprimer de la liste d'attente",
-                                    on_long_press=on_make_delete_handler(reg.id)
+                                    on_long_press=on_make_delete_handler(reg.id, f"(Attente #{idx})")
                                 )
                     )
                         )
@@ -1202,7 +1216,7 @@ async def flet_main(page: ft.Page):
             "retour\ninscriptions", # "admin (actif)",
             size=12,
             color=ft.Colors.BLUE_900,
-            weight=ft.FontWeight.BOLD,
+            # weight=ft.FontWeight.BOLD,
             style=ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE),
         )
 
@@ -1265,14 +1279,14 @@ async def flet_main(page: ft.Page):
         # Tabs
         widget_pool["tab_bar"] = ft.TabBar(
             scrollable=True,
-            tabs=[]
+            tabs=[ft.Tab(label="Chargement...")]
         )
         widget_pool["tab_bar_view"] = ft.TabBarView(
-            controls=[],
+            controls=[ft.Container(content=ft.Text("Chargement des ateliers...", italic=True), padding=20)],
             expand=True
         )
         widget_pool["tabs_control"] = ft.Tabs(
-            length=0,
+            length=1,
             selected_index=0,
             animation_duration=200,
             height=480,
@@ -1384,7 +1398,8 @@ async def flet_main(page: ft.Page):
             widget_pool["status_text"],
         ], spacing=8)
 
-        #await load_data() # TODO remove but bug
+        # Charger les données et construire les onglets/tables avant l'affichage
+        await load_data()
         # Liste des inscrits par atelier
         tables_section = ft.Column([
             ft.Text("Inscrits par Atelier", theme_style=ft.TextThemeStyle.TITLE_LARGE, weight=ft.FontWeight.BOLD),
@@ -1472,7 +1487,7 @@ async def flet_main(page: ft.Page):
             # page.clean()
             # page.add(widget_pool["main_column"])
             
-            # await build_view()
+            # await build_view() # includes load_data()
             await load_data()
             # apply_state_to_widgets()
             page.pubsub.subscribe(on_broadcast)
@@ -1487,8 +1502,7 @@ async def flet_main(page: ft.Page):
 
     # Here we build page
     ####################
-    await build_view()
-    await load_data()
+    await build_view() # includes load_data()
     page.pubsub.subscribe(on_broadcast)
     page.on_disconnect = on_page_disconnect
     page.on_connect = on_page_connect
