@@ -182,6 +182,13 @@ app = FastAPI(
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod
 
+@app.middleware("http")
+async def add_noindex_header(request: Request, call_next):
+    # Disable indexation by Web robots by always returning additional keys in headers
+    response = await call_next(request)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
 # --- USERS ENDPOINTS ---
 @app.get("/api/users", response_model=List[schemas.UserResponse], tags=["Users"], dependencies=[Depends(verify_api_key)])
 def read_users(db: Session = Depends(get_db)):
