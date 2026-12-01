@@ -177,7 +177,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface Web Flet intégrée.",
-    version="0.6.0",
+    version="0.6.1",
     lifespan=lifespan,
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod

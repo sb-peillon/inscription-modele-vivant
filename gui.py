@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 NEW_SESSION_KEY = "<Nouvelle>"
 DEFAULT_CAPACITY = "10" # String
-DEFAULT_HEIGHT = 50
+DEFAULT_HEIGHT = 52
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -1288,6 +1288,12 @@ async def flet_main(page: ft.Page):
     async def build_controls():
         page.controls.clear()
 
+        # Dictionnaires pour stocker les tables principales et d'attente par session_id
+        widget_pool["main_tables"] = {}
+        widget_pool["wait_tables"] = {}
+        widget_pool["wait_containers"] = {}
+        widget_pool["tab_scroll_cols"] = {}
+
         # -- ISOLATED WIDGETS ---
 
         # Form fields : Email en tête, puis Prénom, puis Nom
@@ -1617,11 +1623,6 @@ async def flet_main(page: ft.Page):
         page.add(widget_pool["main_column"])
         myupdate(page)
 
-    def redraw(page: ft.Page):
-        # correct way to do after reconnection (according to Flet AI)
-        page.clean()
-        page.add(ft.Column(controls=built_controls)) # built_controls is a list of all controls/widgets
-        page.update()
 
     # Synchronisation temps réel multi-clients
     async def on_broadcast(message):
@@ -1663,9 +1664,8 @@ async def flet_main(page: ft.Page):
         # page.session.close()
 
         # Reset form inputs
-        # TODO Prevents GUI blocking issue (unknown cause)
-        # blocking appears when existing email is filled-in
-        # or issue with widget_pool["txt_email"].on_change ?
+        # TODO Prevents GUI desynchronization issue (unknown cause)
+        # by emptying widgets
         # These lines don't work if placed in on_page_connect()
         widget_pool["dd_session"].value = None
         widget_pool["txt_email"].value = ""
@@ -1675,6 +1675,7 @@ async def flet_main(page: ft.Page):
         context_pool["real_telephone"] = None
         widget_pool["status_text"].value = ""
         context_pool["autocompleted_email"] = None
+        context_pool["is_admin"] = False
 
         widget_pool["main_tables"].clear()
         widget_pool["wait_tables"].clear()
@@ -1683,13 +1684,13 @@ async def flet_main(page: ft.Page):
         widget_pool["tab_bar"].tabs.clear()
         widget_pool["tab_bar_view"].controls.clear()
 
-
     async def on_page_connect(e):
         # Reconnexion d'un client à une session existante
         # 'main(page)' n'est appelé que lors de la création initiale de la session
         try:
             # Petite pause pour laisser le réseau/WebSocket Android se stabiliser au réveil
             await asyncio.sleep(0.3)
+
             ip = page.client_ip or "127.0.0.1"
             security_logger.info(f"[RECONNEXION] Client reconnecté : (IP: {ip} - session {page.session.id})")
 
@@ -1698,9 +1699,9 @@ async def flet_main(page: ft.Page):
             # page.clean()
             # page.add(widget_pool["main_column"])
             
-            # page.clean()
-            # await build_controls() # includes load_data()
-            await load_data()
+            page.theme_mode = ft.ThemeMode.LIGHT # mandatory workaround to force page reconstruction
+            await build_controls() # includes page.controls.clear() & load_data() & page.add()
+            # await load_data()
 
             # apply_state_to_widgets()
             page.pubsub.subscribe(on_broadcast)
@@ -1719,4 +1720,3 @@ async def flet_main(page: ft.Page):
     page.pubsub.subscribe(on_broadcast)
     page.on_connect = on_page_connect
     page.on_disconnect = on_page_disconnect
-    # print(page.views)

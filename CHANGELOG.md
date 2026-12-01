@@ -67,9 +67,19 @@ if self.__session:
     )
 ```
 
+# v0.6.1 - 2026-12-XX
+
+### Added
+* 'noindex' in HTTP answers to disable web indexation by robots
+
+### Fixed
+* Meilleure robustesse au bug de déconnexion/reconnexion Android
+
+---
+
 # v0.6.0 - 2026-11-30
 
-## Added
+### Added
 * Sélection automatique du nouvel onglet et défilement lorsqu'un administrateur crée une session d'atelier
 * Sélection automatique de la bonne liste d'inscrits et défilement quand on s'enregistre à une session (inscription déjà existante ou pas)
 * Heures de début et de fin de session: SQL TIME type
