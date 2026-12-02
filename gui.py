@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 NEW_SESSION_KEY = "<Nouvelle>"
 DEFAULT_CAPACITY = "10" # String
-DEFAULT_HEIGHT = 56 # Android TextField height
+DEFAULT_HEIGHT = 55 # TextField height
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -263,6 +263,7 @@ async def flet_main(page: ft.Page):
             cols.append(ft.DataColumn(ft.Text("Téléphone", weight=ft.FontWeight.BOLD)))
         cols.append(ft.DataColumn(ft.Text("Date", weight=ft.FontWeight.BOLD)))
         if context_pool["is_admin"]:
+            cols.append(ft.DataColumn(ft.Text("Cotisation\nannuelle", weight=ft.FontWeight.BOLD)))
             cols.append(ft.DataColumn(ft.Text("Action", weight=ft.FontWeight.BOLD)))
         return ft.DataTable(
             column_spacing=18,
@@ -332,6 +333,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
+                widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
             elif widget_pool["dd_admin_sessions"].value and widget_pool["dd_admin_sessions"].value != NEW_SESSION_KEY:
                 curr_sess = next((s for s in sessions if str(s.id) == widget_pool["dd_admin_sessions"].value), None)
                 if curr_sess:
@@ -342,6 +344,7 @@ async def flet_main(page: ft.Page):
                     widget_pool["txt_admin_capacity"].value = str(curr_sess.capacity) if curr_sess.capacity is not None else DEFAULT_CAPACITY
                     widget_pool["btn_admin_delete"].disabled = False
                     widget_pool["btn_admin_save"].content = "Sauver"
+                    widget_pool["btn_admin_save"].tooltip="Cliquer pour mettre à jour la session"
 
             # Rebuild tabs with user registrations if session list changed
             existing_tabs_keys = list(widget_pool["main_tables"].keys())
@@ -466,6 +469,10 @@ async def flet_main(page: ft.Page):
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
+                        cells.append(ft.DataCell(ft.Checkbox(
+                            tooltip="Cocher si payée",
+                            on_change=None
+                        )))
                         cells.append(
                             ft.DataCell(
                                 ft.IconButton(
@@ -498,6 +505,10 @@ async def flet_main(page: ft.Page):
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
+                        cells.append(ft.DataCell(ft.Checkbox(
+                            tooltip="Cocher si payée",
+                            on_change=None
+                        )))
                         cells.append(
                             ft.DataCell(
                                 ft.IconButton(
@@ -745,6 +756,7 @@ async def flet_main(page: ft.Page):
             widget_pool["end_time_picker"].value = None
             widget_pool["btn_admin_delete"].disabled = True
             widget_pool["btn_admin_save"].content = "Créer"
+            widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
         else:
             db = SessionLocal()
             try:
@@ -760,6 +772,7 @@ async def flet_main(page: ft.Page):
                     widget_pool["end_time_picker"].value = sess.end_time if sess.end_time else None
                     widget_pool["btn_admin_delete"].disabled = False
                     widget_pool["btn_admin_save"].content = "Sauver"
+                    widget_pool["btn_admin_save"].tooltip="Cliquer pour mettre à jour la session"
 
                     # to select tab
                     await load_data(selected_session_id=sess.id)
@@ -774,6 +787,7 @@ async def flet_main(page: ft.Page):
                     widget_pool["end_time_picker"].value = None
                     widget_pool["btn_admin_delete"].disabled = True
                     widget_pool["btn_admin_save"].content = "Créer"
+                    widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
             except (ValueError, Exception) as err:
                 logger.error(f"Erreur lors de la récupération de la session #{val}: {err}")
                 widget_pool["txt_admin_atelier"].value = ""
@@ -786,6 +800,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["end_time_picker"].value = None
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
+                widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
             finally:
                 db.close()
         myupdate(page)
@@ -817,6 +832,7 @@ async def flet_main(page: ft.Page):
             widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
             widget_pool["btn_admin_delete"].disabled = True
             widget_pool["btn_admin_save"].content = "Créer"
+            widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
         except Exception as ex:
             widget_pool["status_text"].value = f"Erreur lors de la suppression : {ex}"
             widget_pool["status_text"].color = ft.Colors.RED
@@ -914,6 +930,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
+                widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
             else:
                 # Mise à jour d'une session existante
                 session_id = int(widget_pool["dd_admin_sessions"].value)
@@ -1234,6 +1251,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
+                widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
 
                 # Forcer la reconstruction des colonnes et tables
                 widget_pool["main_tables"].clear()
@@ -1455,6 +1473,7 @@ async def flet_main(page: ft.Page):
             color=ft.Colors.WHITE,
             bgcolor=ft.Colors.TEAL_700,
             height=45,
+            tooltip="Envoyer les notifications par mail",
             on_click=on_admin_notify_click,
         )
 
@@ -1474,6 +1493,7 @@ async def flet_main(page: ft.Page):
                 },
             ),
             # icon_size=45,
+            tooltip="Supprimer la session",
             on_click=on_admin_session_delete_click,
             disabled=True,
         )
