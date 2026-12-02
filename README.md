@@ -1,4 +1,5 @@
 # Serveur d'Inscription Ateliers Modèle Vivant
+[![License](https://shields.io)](https://opensource.org)
 
 Serveur Web d'inscription aux ateliers modèle vivant, avec gestion de file d'attente.  
 La GUI peut être avec FastAPI et Flet/Flutter (ASGI). Sinon Flask (WSGI). Django's too heavy for that.  
@@ -27,20 +28,25 @@ L'interface GUI est dynamique et reflête toute modication extérieure en temps-
 
 ## Author
 
-* **Stephane Peillon** - [@votre_github](https://github.com)
+* **Stephane Peillon** - [github](https://github.com/sb-peillon/inscription-modele-vivant)
 
-## License
+## Licence
 
 Copyright © 2026 Stéphane Peillon.
 
-Ce projet est distribué sous licence
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Ce projet est distribué sous licence **Apache 2.0**. Vous êtes libre de l'utiliser, de le modifier et de le distribuer, y compris à des fins commerciales, conformément aux termes de cette licence.
+[Apache 2.0](https://www.apache.org/licenses/)
 
-Toute redistribution ou modification doit conserver
-l'attribution à l'auteur original et signaler les modifications.
+Pour plus de détails, veuillez consulter les fichiers joints :  
+* `LICENSE` : Le texte intégral de la licence Apache 2.0.
+* `NOTICE` : Les attributions et licences des dépendances tierces utilisées (FastAPI, Flet, SQLAlchemy, etc.).
+
+### Note sur le code généré par IA
+Certaines parties de ce code ont été développées avec l'assistance d'outils d'intelligence artificielle. Le choix de la licence Apache 2.0 garantit à tous les utilisateurs une sécurité juridique accrue concernant les droits d'usage et de brevets associés à ces portions de code.
+
 
 ## Coding environment
-Le projet a été réalisé avec l'IDE VSCodium et python 3.13
+Le projet a été réalisé avec l'IDE VSCodium et python 3.13  
 
 ### Continue extension for AI access
 Ouvrir le fichier `config.yaml` avec l'engrenage de la fenêtre Continue  
