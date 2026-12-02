@@ -5,36 +5,10 @@ Les modifications notables du projet sont documentées dans ce fichier.
 TODO:
 Pb accumulation mails qd modif du contenu d'une session pour diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  -> mail de mise à jour et non mail de nouvel atelier  
 
+Exceptions à la déconnexion d'un client web desktop -> bug Flet 1.1.3 ?  
+Android client deconnextion/reconnection issue . Workaround implemented  
+Hoping official fix in Flet 1.2  
 
-Workaround blocage GUI quand websocket déconnectée (mobile passe en veille) et qu'un email existant était saisi (car il remplit d'autres TextField) -> source exacte non trouvée.  
-```python
-async def rafraichir_interface(page: ft.Page):
-    try:
-        if page.connected:
-            # En Flet 1.1, c'est bien la méthode classique utilisable en async
-            page.update() 
-    except Exception as e:
-        print(f"Le navigateur est probablement en veille : {e}")
-```
-
-```python
-    # Drapeau de sécurité
-    page.autoriser_affichage = True
-
-    async def handle_lifecycle(e: ft.AppLifecycleStateChangeEvent):
-        if e.state in [ft.AppLifecycleState.HIDE, ft.AppLifecycleState.PAUSE]:
-            # L'écran s'éteint : on bloque immédiatement TOUS les updates futurs
-            page.autoriser_affichage = False
-        elif e.state == ft.AppLifecycleState.RESUME:
-            # Le téléphone se réveille : on réautorise et on rafraîchit brutalement
-            page.autoriser_affichage = True
-            await page.run_javascript_async("location.reload();")
-
-    page.on_app_lifecycle_state_change = handle_lifecycle
-```
-
-
-Exceptions à la déconnexion d'un client web desktop -> bug Flet 1.1.3 ?
 
 Dans le fichier :  
 `.venv/lib/python3.13/site-packages/flet_web/fastapi/flet_app.py`
@@ -67,10 +41,11 @@ if self.__session:
     )
 ```
 
-# v0.6.1 - 2026-12-XX
+# v0.6.1 - 2026-12-01
 
 ### Added
 * 'noindex' in HTTP answers to disable web indexation by robots
+* Automatic split of phone numbers 2 digits by 2 digits
 
 ### Fixed
 * Meilleure robustesse au bug de déconnexion/reconnexion Android

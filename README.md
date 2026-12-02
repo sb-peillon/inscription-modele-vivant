@@ -100,8 +100,6 @@ docker run -d \
   --restart unless-stopped \
   --env-file .env \
   -e TZ=Europe/Paris
-  -v /etc/localtime:/etc/localtime:ro \
-  -v /etc/timezone:/etc/timezone:ro \
   image-ateliers
 # Check environment variables
 docker ps

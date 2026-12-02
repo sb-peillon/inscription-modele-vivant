@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 NEW_SESSION_KEY = "<Nouvelle>"
 DEFAULT_CAPACITY = "10" # String
-DEFAULT_HEIGHT = 52
+DEFAULT_HEIGHT = 56 # Android TextField height
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -44,6 +44,22 @@ def format_local_datetime(dt: datetime) -> str:
     except Exception:
         dt_local = dt.astimezone()  # Fallback sur le fuseau horaire local du système
     return dt_local.strftime("%d/%m %H:%M")
+
+def format_phone_number(tel:str) -> str:
+    # group phone number by digit pairs
+    tel = tel.replace(" ", "")
+    single = len(tel) % 2
+
+    groups = []
+    if single:
+        groups.append(tel[0])
+
+    groups.extend(
+        tel[i:i+2]
+        for i in range(single, len(tel), 2)
+    )
+
+    return " ".join(groups)
 
 def mask_telephone(tel: str) -> str:
     """Masque tous les chiffres d'un numéro de téléphone par des astérisques, sauf les 2 derniers."""
@@ -179,7 +195,7 @@ async def flet_main(page: ft.Page):
     # Si l'utilisateur modifie manuellement le téléphone dans le formulaire
     def on_tel_changed(e):
         if "*" not in (widget_pool["txt_tel"].value or ""):
-            context_pool["real_telephone"] = widget_pool["txt_tel"].value.strip() if widget_pool["txt_tel"].value else None
+            context_pool["real_telephone"] = format_phone_number(widget_pool["txt_tel"].value.strip()) if widget_pool["txt_tel"].value else None
 
 
     # Auto-complétion dès que l'adresse email est saisie ou modifiée
@@ -578,7 +594,7 @@ async def flet_main(page: ft.Page):
                     if "*" in widget_pool["txt_tel"].value and context_pool["real_telephone"]:
                         tel_to_save = context_pool["real_telephone"]
                     else:
-                        tel_to_save = widget_pool["txt_tel"].value.strip()
+                        tel_to_save = format_phone_number(widget_pool["txt_tel"].value.strip())
 
                 reg_schema = schemas.UserRegistrationCreate(
                     email=email_clean,
@@ -1658,7 +1674,7 @@ async def flet_main(page: ft.Page):
 
         state["prenom"] = widget_pool["txt_prenom"].value
         state["nom"] = widget_pool["txt_nom"].value
-        state["tel"] = widget_pool["txt_tel"].value
+        state["tel"] = format_phone_number(widget_pool["txt_tel"].value)
         print("State:", state)
 
         # page.session.close()
