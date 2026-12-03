@@ -435,6 +435,16 @@ async def flet_main(page: ft.Page):
                 main_regs = regs[:capacity]
                 wait_regs = regs[capacity:]
 
+                def on_check_subscription_handler(r_id):
+                    def check_click(e):
+                        # Cotisation annuelle
+                        e.control.selected = not e.control.selected
+                        widget_pool["status_text"].value = ""
+                        widget_pool["status_text"].color = ft.Colors.GREEN_700
+                        myupdate(page)
+                        page.pubsub.send_others("refresh")
+                    return check_click
+
                 def on_make_delete_handler(r_id, order_display=None):
                     async def delete_click(e):
                         db_del = SessionLocal()
@@ -469,9 +479,14 @@ async def flet_main(page: ft.Page):
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
-                        cells.append(ft.DataCell(ft.Checkbox(
+                        cells.append(ft.DataCell(ft.IconButton(
+                            icon=ft.Icons.CHECK_BOX_OUTLINE_BLANK,  # Icône quand décoché
+                            selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
+                            icon_color=ft.Colors.GREY_700,
+                            selected_icon_color=ft.Colors.BLUE_800,
+                            selected=False,                         # État initial
                             tooltip="Cocher si payée",
-                            on_change=None
+                            on_long_press=on_check_subscription_handler(reg.id)
                         )))
                         cells.append(
                             ft.DataCell(
@@ -481,7 +496,7 @@ async def flet_main(page: ft.Page):
                                     tooltip="Supprimer l'inscription",
                                     on_long_press=on_make_delete_handler(reg.id, f"#{idx}")
                                 )
-                    )
+                            )
                         )
                     row = ft.DataRow(cells=cells, color=hl_color)
                     widget_pool["main_tables"][sess.id].rows.append(row)
@@ -505,9 +520,14 @@ async def flet_main(page: ft.Page):
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
-                        cells.append(ft.DataCell(ft.Checkbox(
+                        cells.append(ft.DataCell(ft.IconButton(
+                            icon=ft.Icons.CHECK_BOX_OUTLINE_BLANK,  # Icône quand décoché
+                            selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
+                            icon_color=ft.Colors.GREY_700,
+                            selected_icon_color=ft.Colors.BLUE_800,
+                            selected=False,                         # État initial
                             tooltip="Cocher si payée",
-                            on_change=None
+                            on_long_press=on_check_subscription_handler(reg.id)
                         )))
                         cells.append(
                             ft.DataCell(
@@ -517,7 +537,7 @@ async def flet_main(page: ft.Page):
                                     tooltip="Supprimer de la liste d'attente",
                                     on_long_press=on_make_delete_handler(reg.id, f"(Attente #{idx})")
                                 )
-                    )
+                            )
                         )
                     row = ft.DataRow(cells=cells, color=hl_color)
                     widget_pool["wait_tables"][sess.id].rows.append(row)
@@ -1695,7 +1715,7 @@ async def flet_main(page: ft.Page):
         state["prenom"] = widget_pool["txt_prenom"].value
         state["nom"] = widget_pool["txt_nom"].value
         state["tel"] = format_phone_number(widget_pool["txt_tel"].value)
-        print("State:", state)
+        #print("State:", state)
 
         # page.session.close()
 

@@ -44,7 +44,7 @@ if self.__session:
 # v0.6.2 - 2026-12-XX
 
 ### Added
-* Added 'cotis annuelle' checkbox in Admin mode (no callback for now)
+* Added 'Cotisation annuelle' checkbox in Admin mode (no callback for now)
 
 ### Fixed
 * TBC
