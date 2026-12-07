@@ -45,6 +45,7 @@ if self.__session:
 
 ### Added
 * Added 'Cotisation annuelle' checkbox in Admin mode (no callback for now)
+* CSV users importation script
 
 ### Fixed
 * TBC
