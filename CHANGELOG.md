@@ -47,8 +47,8 @@ if self.__session:
 * Added 'Cotisation annuelle' checkbox in Admin mode (no callback for now)
 * CSV users importation script
 
-### Fixed
-* TBC
+### Changed
+* Export mail templates in a separate text file
 
 ---
 

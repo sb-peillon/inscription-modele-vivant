@@ -12,6 +12,9 @@ import crud
 import schemas
 import models
 from typing import Optional
+from string import Template
+from pathlib import Path
+import html
 from mail_notification import send_mail_async
 from security import (
     security_logger,
@@ -93,6 +96,20 @@ def is_session_not_past(s) -> bool:
         return True
     return sess_date >= today
 
+def load_templates(path):
+    # Load mail templates
+    content = Path(path).read_text(encoding="utf-8")
+
+    _, content = content.split("---SUBJECT---", 1)
+    subject, content = content.split("---TEXT---", 1)
+    text, html_content = content.split("---HTML---", 1)
+
+    return (
+        Template(subject.strip()),
+        Template(text.strip()),
+        Template(html_content.strip())
+    )
+    
 def myupdate(page: ft.Page):
     try:
         page.update() 
@@ -129,6 +146,8 @@ async def flet_main(page: ft.Page):
     ##########################
     # reference state of forms
     ##########################
+
+    # Ideally dictionary page.session.store is reserved for that usage
     state = {
         "is_connected": True,
         "prenom": "",
@@ -1126,58 +1145,37 @@ async def flet_main(page: ft.Page):
         inscription_email = os.getenv("INSCRIPTION_EMAIL") or "inscription@atelierblanclannion.com"
         unsubscribe = os.getenv("SMTP_UNSUBSCRIBE") or f"mailto:{inscription_email}"
 
+        # Load again mail templates (if changed), but only once before loop
+        TEMPLATE_MAIL_FILE = Path(__file__).resolve().parent / "data" / "template_mail_session_create.txt"
+        subject_template, text_template, html_template = load_templates(TEMPLATE_MAIL_FILE)
+
         for task in mail_tasks:
             recipient_name = f"{task['prenom']} {task['nom']}".strip()
-            subject = f"Atelier Blanc - Modèle vivant - Session {task['atelier']}"
-            text_content = (
-                f"Bonjour {recipient_name},\n\n"
-                f"Une session d'atelier de modèle vivant a été programmée :\n"
-                f" - Atelier : {task['atelier']}\n"
-                f" - Date de l'atelier : {task['date_str']}\n"
-                f" - Heure de l'atelier : {task['time_str']}\n"
-                f" - Capacité : {task['capacity']} places\n\n"
-                f"Pour vous inscrire, rendez-vous dès maintenant sur le site web :\n"
-                f"{site_url}\n"
-                f"(ou par e-mail : {inscription_email})\n\n"
-                f"Cordialement,\n"
-                f"L'équipe Atelier Blanc - Modèle Vivant\n\n"
-                f"Cet e-mail a été envoyé par l'Atelier Blanc.\n"
-                f"Pour ne plus recevoir nos e-mails : {unsubscribe}\n"
-            )
-            html_content = (
-                "<!DOCTYPE html>\n"
-                "<html lang='fr'>\n"
-                "<head><meta charset='utf-8'></head>\n"
-                "<body style='font-family: Arial, sans-serif; color: #333; line-height: 1.6; margin: 0; padding: 20px;'>\n"
-                "  <div style='max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e0e0e0; "
-                "border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.05);'>\n"
-                "    <div style='background-color: #2c3e50; color: #ffffff; padding: 18px 24px;'>\n"
-                "      <h2 style='margin: 0; font-size: 20px;'>Atelier Blanc - Modèle Vivant</h2>\n"
-                "    </div>\n"
-                "    <div style='padding: 24px;'>\n"
-                f"      <h3 style='color: #2c3e50; margin-top: 0;'>Nouvelle session d'atelier</h3>\n"
-                f"      <p>Bonjour {recipient_name},</p>\n"
-                "      <p>Une session d'atelier de modèle vivant a été programmée :</p>\n"
-                "      <div style='background-color: #e8f5e9; border-left: 4px solid #4caf50; padding: 12px 16px; margin: 20px 0;'>\n"
-                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Atelier :</strong> {task['atelier']}</p>\n" # color: #2e7d32
-                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Date de l'atelier :</strong> {task['date_str']}</p>\n"
-                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Heure de l'atelier :</strong> {task['time_str']}</p>\n"
-                f"        <p style='margin: 4px 0; color: #388e3c;'><strong>Capacité :</strong> {task['capacity']} places</p>\n"
-                "      </div>\n"
-                "      <div style='text-align: center; margin: 25px 0;'>\n"
-                f"        <a href='{site_url}' style='background-color: #2c3e50; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>S'inscrire à l'atelier</a>\n"
-                "      </div>\n"
-                f"      <p style='font-size: 13px; color: #555;'>Lien direct d'inscription : <a href='{site_url}' style='color: #007bff;'>{site_url}</a><br>Email : <a href='mailto:{inscription_email}' style='color: #007bff;'>{inscription_email}</a></p>\n"
-                "      <p style='margin-bottom: 0;'>Cordialement,<br><em>L'équipe Atelier Blanc</em></p>\n"
-                "    </div>\n"
-                "  </div>\n"
-                "  <div style='background-color: #f8f9fa; padding: 20px; text-align: center; font-size: 11px; color: #6c757d; max-width: 600px; margin: 0 auto;'>\n"
-                "    Cet e-mail a été envoyé par l'Atelier Blanc.<br>\n"
-                f"    Pour ne plus recevoir nos e-mails, <a href='{unsubscribe}' target='_blank' style='color: #007bff;'>cliquez ici pour vous désabonner</a>.\n"
-                "  </div>\n"
-                "</body>\n"
-                "</html>"
-            )
+
+            # Variables used in the templates
+            values = {
+                "recipient_name": recipient_name,
+                "action": "programmée", # {programmée, modifiée, annulée}
+                "atelier": task["atelier"],
+                "date_str": task["date_str"],
+                "time_str": task["time_str"],
+                "capacity": task["capacity"],
+                "site_url": site_url,
+                "inscription_email": inscription_email,
+                "unsubscribe": unsubscribe,
+            }
+
+            # Data escape for HTML (also prevents HTML injection)
+            html_values = {
+                key: html.escape(str(value), quote=True)
+                for key, value in values.items()
+            }
+
+            # Apply substitutions
+            subject = subject_template.substitute(values)
+            text_content = text_template.substitute(values)
+            html_content = html_template.substitute(html_values)
+
             send_mail_async(
                 mail_id=task["notif_id"],
                 to_emails=task["to_email"],
