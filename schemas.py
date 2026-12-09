@@ -35,6 +35,7 @@ class SessionBase(BaseModel):
     start_time: Optional[time_type] = None
     end_time: Optional[time_type] = None
     capacity: int = 10
+    cancelled: bool = False
 
 class SessionCreate(SessionBase):
     pass
@@ -45,6 +46,7 @@ class SessionUpdate(BaseModel):
     start_time: Optional[time_type] = None
     end_time: Optional[time_type] = None
     capacity: Optional[int] = None
+    cancelled: Optional[bool] = None
 
 class SessionResponse(SessionBase):
     id: int

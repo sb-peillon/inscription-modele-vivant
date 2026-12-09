@@ -119,14 +119,15 @@ def create_session(db: Session, session: schemas.SessionCreate):
         date=session.date,
         start_time=session.start_time,
         end_time=session.end_time,
-        capacity=session.capacity
+        capacity=session.capacity,
+        cancelled=session.cancelled
     )
     db.add(db_session)
     db.commit()
     db.refresh(db_session)
     return db_session
 
-def update_session(db: Session, session_id: int, atelier: str = None, date = None, start_time = None, end_time = None, capacity: int = None):
+def update_session(db: Session, session_id: int, atelier: str = None, date = None, start_time = None, end_time = None, capacity: int = None, cancelled: bool = None):
     db_session = get_session_by_id(db, session_id)
     if not db_session:
         return None
@@ -137,6 +138,8 @@ def update_session(db: Session, session_id: int, atelier: str = None, date = Non
     db_session.end_time = end_time
     if capacity is not None:
         db_session.capacity = capacity
+    if cancelled is not None:
+        db_session.cancelled = cancelled
     db.commit()
     db.refresh(db_session)
     return db_session
@@ -145,8 +148,7 @@ def delete_session(db: Session, session_id: int):
     db_session = get_session_by_id(db, session_id)
     if not db_session:
         return False
-    delete_notifications_by_session(db, session_id)
-    db.delete(db_session)
+    db_session.cancelled = True
     db.commit()
     return True
 
@@ -241,11 +243,12 @@ def create_notification(db: Session, notification: schemas.NotificationCreate):
 def create_notifications_for_session(db: Session, session_id: int, action: str = "create"):
     # Récupérer tous les utilisateurs acceptant les notifications
     users = db.query(models.User).filter(models.User.accepts_notifications == True).all()
-    # Récupérer les identifiants d'utilisateurs ayant déjà une notification pour cette session et cette action
+    # Récupérer les identifiants d'utilisateurs ayant déjà une notification *non envoyée* pour cette session et cette action
     existing_user_ids = {
         row[0] for row in db.query(models.Notification.user_id).filter(
             models.Notification.session_id == session_id,
-            models.Notification.action == action
+            models.Notification.action == action,
+            models.Notification.status.in_(["pending", "failed"])
         ).all()
     }
     new_notifs = []

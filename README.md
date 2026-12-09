@@ -6,7 +6,7 @@ La GUI peut être avec FastAPI et Flet/Flutter (ASGI). Sinon Flask (WSGI). Djang
 Pour des raisons de souplesse et d'interactivité, FastAPI/Flet a été retenu.  
 L'accès à la base SQLlite se fait par SQLAlchemy  
 Les notifications par email se font par SMTP via Brevo (alternatives: Brevo [fr], MailJet [fr] Resend [us]...)  
-Attention la modification des données d'une session (date, capacité...) empile une nouvelle série de mails suite à la mise à jour  
+Attention la modification des données d'une session (nom, date, heure...) empile une nouvelle série de mails suite à la mise à jour  
 
 
 ## Features

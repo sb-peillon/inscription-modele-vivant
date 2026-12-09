@@ -3,14 +3,10 @@
 Les modifications notables du projet sont documentées dans ce fichier.
 
 TODO:
-Pb accumulation mails qd modif du contenu d'une session pour diffusion maj -> oui si changement date ou heure, mais non si changement capacité ?  -> mail de mise à jour et non mail de nouvel atelier  
-
-pb mail de suppression de session non envoyé car session devenue inexistante.
-Garder la session dans la table pour éviter les réutilisations de l'id de session à la creation d'un enouvelle session (bug actuel)
-Optimiser les envois de mails selon ceux déjà envoyés ou pas, ou ceux encore en attente
+Optimiser les envois de mails selon ceux déjà envoyés ou pas, ou ceux encore en attente  
 
 Exceptions à la déconnexion d'un client web desktop -> bug Flet 1.1.3 ?  
-Android client deconnextion/reconnection issue . Workaround implemented  
+Android client deconnextion/reconnection issue. Workaround implemented.  
 Hoping official fix in Flet 1.2  
 
 
@@ -45,12 +41,12 @@ if self.__session:
     )
 ```
 
-# v0.6.2 - 2026-12-XX
+# v0.7.0 - 2026-12-09
 
 ### Added
 * Added 'Cotisation annuelle' checkbox in Admin mode (no callback for now)
 * CSV users importation script
-* Send mail notifications when session modified or deleted
+* Send mail notifications when session deleted or modified (except Capacity change)
 
 ### Changed
 * Export mail templates in a separate text file

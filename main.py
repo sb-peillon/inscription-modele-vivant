@@ -150,6 +150,17 @@ def ensure_user_schema():
 
 ensure_user_schema()
 
+# Migration automatique pour les colonnes manquantes dans la table sessions
+def ensure_session_schema():
+    inspector = inspect(engine)
+    if "sessions" in inspector.get_table_names():
+        columns = [c["name"] for c in inspector.get_columns("sessions")]
+        if "cancelled" not in columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE sessions ADD COLUMN cancelled BOOLEAN DEFAULT 0"))
+
+ensure_session_schema()
+
 # Recréation de la table notifications si le champ action est absent (pas de rétrocompatibilité requise)
 def ensure_notification_schema():
     inspector = inspect(engine)
@@ -189,7 +200,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface Web Flet intégrée.",
-    version="0.6.2",
+    version="0.7.0",
     lifespan=lifespan,
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod
@@ -258,6 +269,7 @@ def update_session(session_id: int, session: schemas.SessionUpdate, db: Session 
         start_time=session.start_time,
         end_time=session.end_time,
         capacity=session.capacity,
+        cancelled=session.cancelled,
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Session non trouvée")

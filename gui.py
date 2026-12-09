@@ -299,9 +299,9 @@ async def flet_main(page: ft.Page):
         widget_pool["txt_email"].on_change = None # to prevent a deadlock
         db = SessionLocal()
         try:
-            # Read all atelier sessions and keep only non-past ones
+            # Read all atelier sessions and keep only non-past and non-cancelled ones
             all_sessions = crud.get_sessions(db)
-            sessions = [s for s in all_sessions if is_session_not_past(s)]
+            sessions = [s for s in all_sessions if is_session_not_past(s) and not s.cancelled]
             
             # Update user dropdown menu content
             dd_options = []
@@ -860,8 +860,8 @@ async def flet_main(page: ft.Page):
             sess_name = sess.atelier if sess else f"#{session_id}"
             crud.delete_notifications_by_session(db, session_id)
             crud.delete_session(db, session_id)
-            crud.create_notifications_for_session(db, session_id, action="delete")  # TODO session_id deleted !
-            widget_pool["status_text"].value = f"Session '{sess_name}' et toutes ses inscriptions supprimées définitivement."
+            crud.create_notifications_for_session(db, session_id, action="delete")
+            widget_pool["status_text"].value = f"Session '{sess_name}' et toutes ses inscriptions sont supprimées."
             widget_pool["status_text"].color = ft.Colors.ORANGE_800
 
             widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
@@ -976,6 +976,23 @@ async def flet_main(page: ft.Page):
             else:
                 # Mise à jour d'une session existante
                 session_id = int(widget_pool["dd_admin_sessions"].value)
+
+                # Check if some fields are really modified, but Capacity
+                old_sess = crud.get_session_by_id(db, session_id)
+                old_date = old_sess.date.date() if isinstance(old_sess.date, datetime) else old_sess.date if old_sess else None
+                old_start = old_sess.start_time.time() if isinstance(old_sess.start_time, datetime) else old_sess.start_time if old_sess else None
+                old_end = old_sess.end_time.time() if isinstance(old_sess.end_time, datetime) else old_sess.end_time if old_sess else None
+                old_atelier = (old_sess.atelier or "").strip() if old_sess else ""
+
+                has_other_changes = (
+                    old_sess is not None and (
+                        old_atelier != atelier_val
+                        or old_date != date_val
+                        or old_start != start_time_val
+                        or old_end != end_time_val
+                    )
+                )
+
                 updated = crud.update_session(
                     db,
                     session_id=session_id,
@@ -986,8 +1003,9 @@ async def flet_main(page: ft.Page):
                     capacity=capacity_val
                 )
                 if updated:
-                    target_session_id = session_id
-                    target_action = "modify"
+                    if has_other_changes:
+                        target_session_id = session_id
+                        target_action = "modify"
                     widget_pool["status_text"].value = f"Session '{atelier_val}' mise à jour avec succès !"
                     widget_pool["status_text"].color = ft.Colors.GREEN_700
                 else:

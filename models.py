@@ -27,6 +27,7 @@ class Session(Base):
     start_time = Column(Time, nullable=True)  # heure de début
     end_time = Column(Time, nullable=True)    # heure de fin
     capacity = Column(Integer, nullable=False, default=10) # nombre max de participants avant liste d'attente
+    cancelled = Column(Boolean, default=False, server_default="0", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     registrations = relationship("Registration", back_populates="session", cascade="all, delete-orphan")
