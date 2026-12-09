@@ -51,8 +51,9 @@ class Notification(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False)
-    sent_at = Column(DateTime, nullable=True)        # date d'envoi de la notification/mail
-    status = Column(String, nullable=False, default="pending")          # pending, sent, delivered, rejected, failed...
+    action = Column(String, nullable=False)                     # create, modify, delete
+    sent_at = Column(DateTime, nullable=True)                   # date d'envoi de la notification/mail
+    status = Column(String, nullable=False, default="pending")  # pending, sent, delivered, rejected, failed...
 
     user = relationship("User", back_populates="notifications")
     session = relationship("Session", back_populates="notifications")

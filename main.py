@@ -150,6 +150,18 @@ def ensure_user_schema():
 
 ensure_user_schema()
 
+# Recréation de la table notifications si le champ action est absent (pas de rétrocompatibilité requise)
+def ensure_notification_schema():
+    inspector = inspect(engine)
+    if "notifications" in inspector.get_table_names():
+        columns = [c["name"] for c in inspector.get_columns("notifications")]
+        if "action" not in columns:
+            with engine.begin() as conn:
+                conn.execute(text("DROP TABLE notifications"))
+            models.Base.metadata.create_all(bind=engine)
+
+ensure_notification_schema()
+
 # Initialisation des sessions par défaut si la table est vide
 def init_default_sessions():
     db = SessionLocal()
@@ -298,7 +310,7 @@ def read_notification(notification_id: int, db: Session = Depends(get_db)):
 
 @app.put("/api/notifications/{notification_id}", response_model=schemas.NotificationResponse, tags=["Notifications"], dependencies=[Depends(verify_api_key)])
 def update_notification(notification_id: int, notification: schemas.NotificationUpdate, db: Session = Depends(get_db)):
-    updated = crud.update_notification(db, notification_id, status=notification.status, sent_at=notification.sent_at)
+    updated = crud.update_notification(db, notification_id, action=notification.action, status=notification.status, sent_at=notification.sent_at)
     if not updated:
         raise HTTPException(status_code=404, detail="Notification non trouvée")
     return updated

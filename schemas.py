@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr
-from typing import Optional
+from typing import Optional, Literal
 from datetime import datetime, date as date_type, time as time_type
 
 # --- USER SCHEMAS ---
@@ -83,6 +83,7 @@ class RegistrationResponse(BaseModel):
 class NotificationBase(BaseModel):
     user_id: int
     session_id: int
+    action: Literal["create", "modify", "delete"]
     sent_at: Optional[datetime] = None
     status: str = "pending"
 
@@ -90,6 +91,7 @@ class NotificationCreate(NotificationBase):
     pass
 
 class NotificationUpdate(BaseModel):
+    action: Optional[Literal["create", "modify", "delete"]] = None
     status: Optional[str] = None
     sent_at: Optional[datetime] = None
 

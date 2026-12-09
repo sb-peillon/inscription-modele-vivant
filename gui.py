@@ -860,6 +860,7 @@ async def flet_main(page: ft.Page):
             sess_name = sess.atelier if sess else f"#{session_id}"
             crud.delete_notifications_by_session(db, session_id)
             crud.delete_session(db, session_id)
+            crud.create_notifications_for_session(db, session_id, action="delete")  # TODO session_id deleted !
             widget_pool["status_text"].value = f"Session '{sess_name}' et toutes ses inscriptions supprimées définitivement."
             widget_pool["status_text"].color = ft.Colors.ORANGE_800
 
@@ -883,7 +884,7 @@ async def flet_main(page: ft.Page):
         page.pubsub.send_others("refresh")
 
 
-    async def on_admin_save_click(e):
+    async def on_admin_save_session_click(e):
         atelier_val = (widget_pool["txt_admin_atelier"].value or "").strip()
         if not atelier_val:
             widget_pool["status_text"].value = "Veuillez renseigner le nom de l'atelier (*)."
@@ -945,6 +946,7 @@ async def flet_main(page: ft.Page):
         db = SessionLocal()
         try:
             target_session_id = None
+            target_action = "create"
             if not widget_pool["dd_admin_sessions"].value or widget_pool["dd_admin_sessions"].value == NEW_SESSION_KEY:
                 # Création d'une nouvelle session
                 new_sess = crud.create_session(
@@ -958,6 +960,7 @@ async def flet_main(page: ft.Page):
                     )
                 )
                 target_session_id = new_sess.id
+                target_action = "create"
                 created_session_id = new_sess.id
                 widget_pool["status_text"].value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
                 widget_pool["status_text"].color = ft.Colors.GREEN_700
@@ -984,6 +987,7 @@ async def flet_main(page: ft.Page):
                 )
                 if updated:
                     target_session_id = session_id
+                    target_action = "modify"
                     widget_pool["status_text"].value = f"Session '{atelier_val}' mise à jour avec succès !"
                     widget_pool["status_text"].color = ft.Colors.GREEN_700
                 else:
@@ -991,7 +995,7 @@ async def flet_main(page: ft.Page):
                     widget_pool["status_text"].color = ft.Colors.RED
 
             if target_session_id:
-                crud.create_notifications_for_session(db, target_session_id)
+                crud.create_notifications_for_session(db, target_session_id, action=target_action)
         except Exception as ex:
             widget_pool["status_text"].value = f"Erreur : {ex}"
             widget_pool["status_text"].color = ft.Colors.RED
@@ -1064,6 +1068,7 @@ async def flet_main(page: ft.Page):
 
                     mail_tasks.append({
                         "notif_id": n.id,
+                        "action": n.action,
                         "to_email": n.user.email,
                         "prenom": n.user.prenom or "",
                         "nom": n.user.nom or "",
@@ -1152,10 +1157,32 @@ async def flet_main(page: ft.Page):
         for task in mail_tasks:
             recipient_name = f"{task['prenom']} {task['nom']}".strip()
 
+            action_text = "programmée"
+            title = "Nouvelle session d'atelier"
+            bg_color = "#e8f5e9"
+            border_color = "#4caf50"
+            text_color = "#388e3c"
+            if task.get("action") == "modify":
+                action_text = "modifiée"
+                title = "Session d'atelier modifiée"
+                bg_color = "#FFE8CC"
+                border_color = "#E0A02B"
+                text_color = "#C05A00"  # "#9A5B00" more brown
+            elif task.get("action") == "delete":
+                action_text = "annulée"
+                title = "Session d'atelier annulée"
+                bg_color = "#FDECEC"
+                border_color = "#E57373"
+                text_color = "#B71C1C"
+
             # Variables used in the templates
             values = {
                 "recipient_name": recipient_name,
-                "action": "programmée", # {programmée, modifiée, annulée}
+                "action": action_text,  # {programmée, modifiée, annulée}
+                "title": title,
+                "bg_color": bg_color,
+                "border_color": border_color,
+                "text_color": text_color,
                 "atelier": task["atelier"],
                 "date_str": task["date_str"],
                 "time_str": task["time_str"],
@@ -1482,7 +1509,7 @@ async def flet_main(page: ft.Page):
             color=ft.Colors.WHITE,
             bgcolor=ft.Colors.BLUE_800,
             height=45,
-            on_click=on_admin_save_click,
+            on_click=on_admin_save_session_click,
         )
 
         widget_pool["btn_admin_notify"] = ft.Button(

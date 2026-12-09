@@ -175,6 +175,7 @@ CREATE TABLE sessions (
 	start_time TIME,           -- heure de début
 	end_time TIME,             -- heure de fin
 	capacity INTEGER NOT NULL, -- nombre max de participants avant liste d'attente
+	cancelled BOOLEAN, 
 	created_at DATETIME, 
 	PRIMARY KEY (id)
 );
@@ -191,8 +192,9 @@ CREATE TABLE notifications (
 	id INTEGER NOT NULL, 
 	user_id INTEGER NOT NULL, 
 	session_id INTEGER NOT NULL, 
+	action VARCHAR NOT NULL, -- {create, modify, delete}
 	sent_at DATETIME,        -- date d'envoi de la notification/mail
-	status VARCHAR NOT NULL, -- pending, sent, delivered, rejected, failed...
+	status VARCHAR NOT NULL, -- {pending, sent, delivered, rejected, failed}
 	PRIMARY KEY (id)
 );
 ```

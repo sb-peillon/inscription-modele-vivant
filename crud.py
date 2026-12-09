@@ -229,6 +229,7 @@ def create_notification(db: Session, notification: schemas.NotificationCreate):
     db_item = models.Notification(
         user_id=notification.user_id,
         session_id=notification.session_id,
+        action=notification.action,
         sent_at=notification.sent_at,
         status=notification.status or "pending"
     )
@@ -237,13 +238,14 @@ def create_notification(db: Session, notification: schemas.NotificationCreate):
     db.refresh(db_item)
     return db_item
 
-def create_notifications_for_session(db: Session, session_id: int):
+def create_notifications_for_session(db: Session, session_id: int, action: str = "create"):
     # Récupérer tous les utilisateurs acceptant les notifications
     users = db.query(models.User).filter(models.User.accepts_notifications == True).all()
-    # Récupérer les identifiants d'utilisateurs ayant déjà une notification pour cette session
+    # Récupérer les identifiants d'utilisateurs ayant déjà une notification pour cette session et cette action
     existing_user_ids = {
         row[0] for row in db.query(models.Notification.user_id).filter(
-            models.Notification.session_id == session_id
+            models.Notification.session_id == session_id,
+            models.Notification.action == action
         ).all()
     }
     new_notifs = []
@@ -252,6 +254,7 @@ def create_notifications_for_session(db: Session, session_id: int):
             notif = models.Notification(
                 user_id=user.id,
                 session_id=session_id,
+                action=action,
                 status="pending"
             )
             db.add(notif)
@@ -268,10 +271,12 @@ def delete_notifications_by_session(db: Session, session_id: int):
 def get_notification_by_id(db: Session, notification_id: int):
     return db.query(models.Notification).filter(models.Notification.id == notification_id).first()
 
-def update_notification(db: Session, notification_id: int, status: str = None, sent_at = None):
+def update_notification(db: Session, notification_id: int, action: str = None, status: str = None, sent_at = None):
     db_item = get_notification_by_id(db, notification_id)
     if not db_item:
         return None
+    if action is not None:
+        db_item.action = action
     if status is not None:
         db_item.status = status
     if sent_at is not None:
