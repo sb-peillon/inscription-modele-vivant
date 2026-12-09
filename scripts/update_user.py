@@ -221,7 +221,8 @@ def main():
     parser.add_argument(
         "--db-url",
         default=None,
-        help="URL de la base de données SQLAlchemy (optionnel, par défaut celle de src/database.py).",
+        help="URL de la base de données SQLAlchemy (optionnel, par défaut celle de src/database.py)."
+            " Exemple: sqlite:///data/toto.db",
     )
 
     args = parser.parse_args()
