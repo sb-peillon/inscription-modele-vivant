@@ -9,13 +9,13 @@ from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
-import models
-import schemas
-import crud
-from database import engine, get_db, SessionLocal
+from . import models
+from . import schemas
+from . import crud
+from .database import engine, get_db, SessionLocal
 import flet.fastapi as flet_fastapi
-from gui import flet_main
-from security import (
+from .gui import flet_main
+from .security import (
     security_logger,
     api_login_attempts,
     MAX_FAILED_ATTEMPTS,
@@ -134,7 +134,7 @@ async def verify_api_key(request: Request, api_key: str = Security(api_key_heade
     return api_key
 
 # Chemin absolu vers le dossier des assets
-ASSETS_DIR = Path(__file__).resolve().parent / "data"
+ASSETS_DIR = Path(__file__).resolve().parent.parent / "data"
 
 # Création des tables dans la base SQLite au démarrage
 models.Base.metadata.create_all(bind=engine)

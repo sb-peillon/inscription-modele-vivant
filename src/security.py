@@ -13,7 +13,7 @@ admin_login_attempts: dict[str, dict] = {}
 api_login_attempts: dict[str, dict] = {}
 
 # Configuration du fichier et du logger de sécurité
-SECURITY_LOG_FILE = Path(__file__).resolve().parent / "data" / "security.log"
+SECURITY_LOG_FILE = Path(__file__).resolve().parent.parent / "data" / "security.log"
 
 security_logger = logging.getLogger("atelier_blanc.security")
 security_logger.setLevel(logging.INFO)

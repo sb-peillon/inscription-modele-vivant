@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
-import models
-import schemas
+from . import models
+from . import schemas
 
 # --- USERS ---
 def get_users(db: Session):

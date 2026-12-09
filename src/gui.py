@@ -7,16 +7,16 @@ from pathlib import Path
 from datetime import datetime, date, timezone
 from zoneinfo import ZoneInfo
 import flet as ft
-from database import SessionLocal
-import crud
-import schemas
-import models
+from .database import SessionLocal
+from . import crud
+from . import schemas
+from . import models
 from typing import Optional
 from string import Template
 from pathlib import Path
 import html
-from mail_notification import send_mail_async
-from security import (
+from .mail_notification import send_mail_async
+from .security import (
     security_logger,
     admin_login_attempts,
     MAX_FAILED_ATTEMPTS,
@@ -1169,7 +1169,7 @@ async def flet_main(page: ft.Page):
         unsubscribe = os.getenv("SMTP_UNSUBSCRIBE") or f"mailto:{inscription_email}"
 
         # Load again mail templates (if changed), but only once before loop
-        TEMPLATE_MAIL_FILE = Path(__file__).resolve().parent / "data" / "template_mail_session_create.txt"
+        TEMPLATE_MAIL_FILE = Path(__file__).resolve().parent.parent / "data" / "template_mail_session_create.txt"
         subject_template, text_template, html_template = load_templates(TEMPLATE_MAIL_FILE)
 
         for task in mail_tasks:

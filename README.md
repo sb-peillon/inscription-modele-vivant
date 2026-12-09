@@ -80,9 +80,9 @@ If either admin password is defined, API_KEY can also be used as admin password 
 ## Start server
 ```bash
 # For dev:
-.venv/bin/uvicorn main:app --reload --port 8000
+.venv/bin/uvicorn src.main:app --reload --port 8000
 # For runtime:
-.venv/bin/uvicorn main:app --port 8000 --host 0.0.0.0
+.venv/bin/uvicorn src.main:app --port 8000 --host 0.0.0.0
 ```
 
 ## Connect Web browser

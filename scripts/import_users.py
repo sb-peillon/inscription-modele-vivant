@@ -20,8 +20,15 @@ from typing import Dict, Optional, Set, Tuple
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-import models
-from database import Base, SQLALCHEMY_DATABASE_URL, SessionLocal, engine
+from pathlib import Path
+
+# Add project root directory to sys.path so src modules can be imported
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src import models
+from src.database import Base, SQLALCHEMY_DATABASE_URL, SessionLocal, engine
 
 # Configuration du logger pour écrire explicitement sur sys.stdout
 logger = logging.getLogger("import_users")
@@ -223,7 +230,7 @@ def main():
     parser.add_argument(
         "--db-url",
         default=None,
-        help="URL de la base de données SQLAlchemy (optionnel, par défaut celle de database.py).",
+        help="URL de la base de données SQLAlchemy (optionnel, par défaut celle de src/database.py).",
     )
 
     args = parser.parse_args()
