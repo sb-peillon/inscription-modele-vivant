@@ -71,9 +71,26 @@ Environment variables (w/o quotes), in file `.env` at root project location
 ```bash
 API_KEY=my-long-secret-api-key
 ADMIN_PASSWORD=my-admin-passwd
-# APP_TIMEZONE=
-SITE_URL=zethus.hopto.org:8000
 
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_USER=user@smtp-brevo.com
+SMTP_PASSWORD=xsmtpsib-passsword
+SMTP_FROM=atelierblanc@gmail.com
+SMTP_USE_SSL=False
+SMTP_USE_TLS=True
+SMTP_PORT=587
+# pour Brevo
+SMTP_UNSUBSCRIBE={{ unsubscribe }}
+# pour Mailjet
+#   SMTP_UNSUBSCRIBE=[[UNSUB_LINK_FR]]
+# pour Resend
+#   SMTP_UNSUBSCRIBE={{{RESEND_UNSUBSCRIBE_URL}}}
+# site web du service
+#   SMTP_UNSUBSCRIBE=https://monsite.fr/desabonnement
+
+# APP_TIMEZONE=
+APP_URL=mysite.hopto.org:8000
+INSCRIPTION_EMAIL=inscription@atelierblanc.com
 ```
 If either admin password is defined, API_KEY can also be used as admin password (to never disclose)
 
@@ -136,12 +153,13 @@ docker run -d \
   -p 8000:8000 \
   --restart unless-stopped \
   --env-file .env \
-  -e TZ=Europe/Paris
+  -e TZ=Europe/Paris \
   -v volume-ateliers:/app/data \
+  image-ateliers
+# For more security, you can add:
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
   --read-only \
-  image-ateliers
 # Interactive Shell
 docker exec -it serveur-fastapi sh
 # Who attacked me

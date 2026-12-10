@@ -1,3 +1,6 @@
+# Copyright 2026 Stéphane Peillon
+# SPDX-License-Identifier: Apache-2.0
+
 from pydantic import BaseModel, EmailStr
 from typing import Optional, Literal
 from datetime import datetime, date as date_type, time as time_type

@@ -1,3 +1,6 @@
+# Copyright 2026 Stéphane Peillon
+# SPDX-License-Identifier: Apache-2.0
+
 from sqlalchemy import Column, Integer, String, DateTime, Date, Time, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime

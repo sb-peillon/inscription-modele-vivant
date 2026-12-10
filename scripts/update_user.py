@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Stéphane Peillon
+# SPDX-License-Identifier: Apache-2.0
+
 # Script that adds or updates a user in the SQL database
 # User removal is not recommended for history and databse integrity reasons
 # Removal can be simulated by disabling mail notification
-
-# user content is read from command line.
-# only email is mandatory that is the unique key for a user. Other fields for a given email can be updated
 
 import argparse
 import os

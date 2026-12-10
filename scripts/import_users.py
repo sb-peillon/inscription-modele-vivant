@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Stéphane Peillon
+# SPDX-License-Identifier: Apache-2.0
+
 """
 Script d'importation des utilisateurs depuis un fichier CSV vers la table "users".
 

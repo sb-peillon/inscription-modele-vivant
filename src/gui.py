@@ -1,3 +1,6 @@
+# Copyright 2026 Stéphane Peillon
+# SPDX-License-Identifier: Apache-2.0
+
 import os
 import time
 import asyncio
@@ -119,6 +122,8 @@ def myupdate(page: ft.Page):
 async def flet_main(page: ft.Page):
     ip = page.client_ip or "127.0.0.1"
     security_logger.info(f"[CONNEXION] Client connecté : (IP: {ip} - session {page.session.id})")
+    security_logger.info(page.client_user_agent)
+    security_logger.info(page.platform)
 
     ####################
     # Page configuration

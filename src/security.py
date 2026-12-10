@@ -1,3 +1,6 @@
+# Copyright 2026 Stéphane Peillon
+# SPDX-License-Identifier: Apache-2.0
+
 import time
 import logging
 from pathlib import Path
