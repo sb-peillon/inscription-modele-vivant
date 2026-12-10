@@ -460,11 +460,26 @@ async def flet_main(page: ft.Page):
                 wait_regs = regs[capacity:]
 
                 def on_check_subscription_handler(r_id):
+                    def update_icon(btn):
+                        if btn.data is True:
+                            btn.icon = ft.Icons.CHECK_BOX_OUTLINE_BLANK
+                            btn.icon_color = ft.Colors.GREY_700
+                            btn.data = False
+                        elif btn.data is False:
+                            btn.icon = ft.Icons.INDETERMINATE_CHECK_BOX
+                            btn.icon_color = ft.Colors.ORANGE_700
+                            btn.data = None
+                        else:
+                            btn.icon = ft.Icons.CHECK_BOX
+                            btn.icon_color = ft.Colors.BLUE_800
+                            btn.data = True
+
                     def check_click(e):
                         # Cotisation annuelle
                         e.control.selected = not e.control.selected
                         widget_pool["status_text"].value = ""
                         widget_pool["status_text"].color = ft.Colors.GREEN_700
+                        update_icon(e.control)
                         myupdate(page)
                         page.pubsub.send_others("refresh")
                     return check_click
@@ -505,11 +520,12 @@ async def flet_main(page: ft.Page):
                     if context_pool["is_admin"]:
                         cells.append(ft.DataCell(ft.IconButton(
                             icon=ft.Icons.CHECK_BOX_OUTLINE_BLANK,  # Icône quand décoché
-                            selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
+                            # selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
                             icon_color=ft.Colors.GREY_700,
-                            selected_icon_color=ft.Colors.BLUE_800,
+                            # selected_icon_color=ft.Colors.BLUE_800,
                             selected=False,                         # État initial
-                            tooltip="Cocher si payée",
+                            data=False,  # False, True or None to emulate 3 states
+                            tooltip="Cocher 2 fois si payée,\n1 fois si scéance d'essai",
                             on_long_press=on_check_subscription_handler(reg.id)
                         )))
                         cells.append(
@@ -546,11 +562,12 @@ async def flet_main(page: ft.Page):
                     if context_pool["is_admin"]:
                         cells.append(ft.DataCell(ft.IconButton(
                             icon=ft.Icons.CHECK_BOX_OUTLINE_BLANK,  # Icône quand décoché
-                            selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
+                            # selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
                             icon_color=ft.Colors.GREY_700,
-                            selected_icon_color=ft.Colors.BLUE_800,
+                            # selected_icon_color=ft.Colors.BLUE_800,
                             selected=False,                         # État initial
-                            tooltip="Cocher si payée",
+                            data=False,  # False, True or None to emulate 3 states
+                            tooltip="Cocher 2 fois si payée,\n1 fois si scéance d'essai",
                             on_long_press=on_check_subscription_handler(reg.id)
                         )))
                         cells.append(
