@@ -1,0 +1,54 @@
+---SUBJECT---
+Atelier Blanc - Modèle vivant - Session ${atelier}
+
+---TEXT---
+Bonjour ${recipient_name},
+
+Une session d'atelier de modèle vivant a été ${action} :
+ - Atelier : ${atelier}
+ - Date de l'atelier : ${date_str}
+ - Heure de l'atelier : ${time_str}
+ - Capacité : ${capacity} places
+
+Pour vous inscrire, rendez-vous dès maintenant sur le site web :
+${site_url}
+(ou par e-mail : ${inscription_email})
+
+Cordialement,
+L'équipe Atelier Blanc - Modèle Vivant
+
+Cet e-mail a été envoyé par l'Atelier Blanc.
+Pour ne plus recevoir nos e-mails : ${unsubscribe}
+
+---HTML---
+<!DOCTYPE html>
+<html lang='fr'>
+<head><meta charset='utf-8'></head>
+<body style='font-family: Arial, sans-serif; color: #333; line-height: 1.6; margin: 0; padding: 20px;'>
+  <div style='max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.05);'>
+    <div style='background-color: #2c3e50; color: #ffffff; padding: 18px 24px;'>
+      <h2 style='margin: 0; font-size: 20px;'>Atelier Blanc - Modèle Vivant</h2>
+    </div>
+    <div style='padding: 24px;'>
+      <h3 style='color: #2c3e50; margin-top: 0;'>${title}</h3>
+      <p>Bonjour ${recipient_name},</p>
+      <p>Une session d'atelier de modèle vivant a été ${action} :</p>
+      <div style='background-color: ${bg_color}; border-left: 4px solid ${border_color}; padding: 12px 16px; margin: 20px 0;'>
+        <p style='margin: 4px 0; color: ${text_color};'><strong>Atelier :</strong> ${atelier}</p>
+        <p style='margin: 4px 0; color: ${text_color};'><strong>Date de l'atelier :</strong> ${date_str}</p>
+        <p style='margin: 4px 0; color: ${text_color};'><strong>Heure de l'atelier :</strong> ${time_str}</p>
+        <p style='margin: 4px 0; color: ${text_color};'><strong>Capacité :</strong> ${capacity} places</p>
+      </div>
+      <div style='text-align: center; margin: 25px 0;'>
+        <a href='${site_url}' style='background-color: #2c3e50; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>S'inscrire à l'atelier</a>
+      </div>
+      <p style='font-size: 13px; color: #555;'>Lien direct d'inscription : <a href='${site_url}' style='color: #007bff;'>${site_url}</a><br>Email : <a href='mailto:${inscription_email}' style='color: #007bff;'>${inscription_email}</a></p>
+      <p style='margin-bottom: 0;'>Cordialement,<br><em>L'équipe Atelier Blanc</em></p>
+    </div>
+  </div>
+  <div style='background-color: #f8f9fa; padding: 20px; text-align: center; font-size: 11px; color: #6c757d; max-width: 600px; margin: 0 auto;'>
+    Cet e-mail a été envoyé par l'Atelier Blanc.<br>
+    Pour ne plus recevoir nos e-mails, <a href='${unsubscribe}' target='_blank' style='color: #007bff;'>cliquez ici pour vous désabonner</a>.
+  </div>
+</body>
+</html>

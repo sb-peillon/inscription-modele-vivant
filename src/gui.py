@@ -300,6 +300,27 @@ async def flet_main(page: ft.Page):
             rows=[]
         )
 
+    def define_subscription_button_state(cur_state, increment: bool=False):
+        new_state = cur_state
+        if increment:
+            if cur_state is True:
+                new_state = False
+            elif cur_state is False:
+                new_state = None
+            else:
+                new_state = True
+
+        if new_state is True:
+            icon = ft.Icons.CHECK_BOX
+            color = ft.Colors.BLUE_800
+        elif new_state is False:
+            icon = ft.Icons.CHECK_BOX_OUTLINE_BLANK
+            color = ft.Colors.GREY_700
+        else:
+            icon = ft.Icons.INDETERMINATE_CHECK_BOX
+            color = ft.Colors.ORANGE_600
+        return icon, color, new_state
+                            
     async def load_data(selected_session_id: Optional[int] = None, highlight_reg_id: Optional[int] = None):
         """
         Load data from database
@@ -470,18 +491,7 @@ async def flet_main(page: ft.Page):
 
                 def on_check_subscription_handler(r_id):
                     def update_icon(btn):
-                        if btn.data is True:
-                            btn.icon = ft.Icons.CHECK_BOX_OUTLINE_BLANK
-                            btn.icon_color = ft.Colors.GREY_700
-                            btn.data = False
-                        elif btn.data is False:
-                            btn.icon = ft.Icons.INDETERMINATE_CHECK_BOX
-                            btn.icon_color = ft.Colors.ORANGE_600
-                            btn.data = None
-                        else:
-                            btn.icon = ft.Icons.CHECK_BOX
-                            btn.icon_color = ft.Colors.BLUE_800
-                            btn.data = True
+                        btn.icon, btn.icon_color, btn.data = define_subscription_button_state(btn.data, increment=True)
 
                     async def check_click(e):
                         # Cotisation annuelle
@@ -539,15 +549,7 @@ async def flet_main(page: ft.Page):
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
                         sub_paid = user_sub_map.get(user.id, False) if user else False
-                        if sub_paid is True:
-                            btn_icon = ft.Icons.CHECK_BOX
-                            btn_color = ft.Colors.BLUE_800
-                        elif sub_paid is None:
-                            btn_icon = ft.Icons.INDETERMINATE_CHECK_BOX
-                            btn_color = ft.Colors.ORANGE_600
-                        else:
-                            btn_icon = ft.Icons.CHECK_BOX_OUTLINE_BLANK
-                            btn_color = ft.Colors.GREY_700
+                        btn_icon, btn_color, _ = define_subscription_button_state(sub_paid)
                         cells.append(ft.DataCell(ft.IconButton(
                             icon=btn_icon,  # Icône selon l'état actuel
                             # selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
@@ -591,15 +593,7 @@ async def flet_main(page: ft.Page):
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
                         sub_paid = user_sub_map.get(user.id, False) if user else False
-                        if sub_paid is True:
-                            btn_icon = ft.Icons.CHECK_BOX
-                            btn_color = ft.Colors.BLUE_800
-                        elif sub_paid is None:
-                            btn_icon = ft.Icons.INDETERMINATE_CHECK_BOX
-                            btn_color = ft.Colors.ORANGE_600
-                        else:
-                            btn_icon = ft.Icons.CHECK_BOX_OUTLINE_BLANK
-                            btn_color = ft.Colors.GREY_700
+                        btn_icon, btn_color, _ = define_subscription_button_state(sub_paid)
                         cells.append(ft.DataCell(ft.IconButton(
                             icon=btn_icon,  # Icône selon l'état actuel
                             # selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
