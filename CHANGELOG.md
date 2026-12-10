@@ -44,6 +44,13 @@ if self.__session:
     )
 ```
 
+# v0.9.1 - 2026-12-XX
+
+### Added
+* Add "paid" field in update_user.py command-line tool
+
+---
+
 # v0.9.0 - 2026-12-10
 
 ### Added

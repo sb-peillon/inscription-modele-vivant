@@ -23,15 +23,46 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.gui import format_phone_number
-from src import models
+from src import models, crud
 from src.database import SessionLocal, engine
 
 
-def format_user(user: Optional[models.User]) -> str:
+def format_paid_value(paid: Optional[bool]) -> str:
+    """Format paid attribute as 'Yes', 'No', or 'Due' (if None)."""
+    if paid is True:
+        return "Yes"
+    if paid is False:
+        return "No"
+    return "Due"
+
+
+def parse_paid_value(value: Optional[str]) -> Optional[bool]:
+    """Parse string representation of 3-state paid value: Yes, No, Due."""
+    if value is None:
+        return None
+    normalized = value.strip().lower()
+    if normalized in ("yes", "oui", "1"):
+        return True
+    if normalized in ("no", "non", "0"):
+        return False
+    if normalized in ("must", "doit", "due", "none"):
+        return None
+    raise ValueError(
+        f"Valeur invalide pour --paid : '{value}'. "
+        "Choisissez parmi : 'Oui/Yes', 'Non/No', 'Due/Doit/Must'."
+    )
+
+
+def format_user(
+    user: Optional[models.User],
+    paid: Optional[bool] = None,
+    year: Optional[str] = None,
+) -> str:
     """Format user attributes as a readable string for logging."""
     if user is None:
         return "None (utilisateur inexistant)"
     tel_str = repr(user.telephone) if user.telephone is not None else "None"
+    paid_str = f" | Cotisation {year}: {format_paid_value(paid)}" if year else ""
     return (
         f"ID: {user.id} | "
         f"Prénom: {repr(user.prenom)} | "
@@ -39,6 +70,7 @@ def format_user(user: Optional[models.User]) -> str:
         f"Email: {repr(user.email)} | "
         f"Téléphone: {tel_str} | "
         f"Notifications: {user.accepts_notifications}"
+        f"{paid_str}"
     )
 
 
@@ -47,13 +79,13 @@ def parse_notifications_value(value: Optional[str]) -> Optional[bool]:
     if value is None:
         return None
     normalized = value.strip().lower()
-    if normalized in ("true", "1", "yes", "oui", "y"):
+    if normalized in ("yes", "oui", "1"):
         return True
-    if normalized in ("false", "0", "no", "non", "n"):
+    if normalized in ("no", "non", "0"):
         return False
     raise ValueError(
         f"Valeur invalide pour les notifications : '{value}'. "
-        "Utilisez true/false, 1/0, yes/no."
+        "Utilisez Oui/Yes/1, Non/No/0."
     )
 
 
@@ -65,6 +97,8 @@ def update_or_create_user(
     telephone: Optional[str] = None,
     telephone_provided: bool = False,
     accepts_notifications: Optional[bool] = None,
+    paid: Optional[bool] = None,
+    paid_provided: bool = False,
     dry_run: bool = False,
 ) -> models.User:
     """
@@ -72,6 +106,7 @@ def update_or_create_user(
     Logs before and after content update on stdout.
     """
     clean_email = email.strip()
+    cur_year = crud.get_current_subscription_year()
 
     # Look for existing user with case-insensitive email match
     user = (
@@ -82,8 +117,11 @@ def update_or_create_user(
 
     if user is not None:
         # User exists: capture content BEFORE update
+        cur_sub = crud.get_subscription(db, user.id, cur_year)
+        current_paid = cur_sub.paid if cur_sub else False
+
         print(f"[INFO] Utilisateur trouvé en base (ID: {user.id}).")
-        print(f"[BEFORE] {format_user(user)}")
+        print(f"[BEFORE] {format_user(user, paid=current_paid, year=cur_year)}")
 
         # Update only fields that were explicitly provided
         modified = False
@@ -103,18 +141,26 @@ def update_or_create_user(
             user.accepts_notifications = accepts_notifications
             modified = True
 
+        after_paid = current_paid
+        if paid_provided:
+            if cur_sub is None or cur_sub.paid != paid:
+                if not dry_run:
+                    crud.set_subscription(db, user.id, cur_year, paid)
+                after_paid = paid
+                modified = True
+
         if modified:
             if not dry_run:
                 db.commit()
                 db.refresh(user)
-            print(f"[AFTER]  {format_user(user)}")
+            print(f"[AFTER]  {format_user(user, paid=after_paid, year=cur_year)}")
             if dry_run:
                 print("[DRY-RUN] Simulation : mise à jour non enregistrée en base.")
             else:
                 print(f"[SUCCESS] Utilisateur (ID: {user.id}) mis à jour avec succès.")
         else:
             print("[INFO] Aucune modification détectée (les valeurs fournies sont identiques aux valeurs existantes).")
-            print(f"[AFTER]  {format_user(user)}")
+            print(f"[AFTER]  {format_user(user, paid=current_paid, year=cur_year)}")
 
     else:
         # User does not exist: log BEFORE as None, then create
@@ -133,15 +179,18 @@ def update_or_create_user(
         )
         db.add(new_user)
 
+        after_paid = paid if paid_provided else False
         if not dry_run:
             db.commit()
             db.refresh(new_user)
-            print(f"[AFTER]  {format_user(new_user)}")
+            if paid_provided:
+                crud.set_subscription(db, new_user.id, cur_year, paid)
+            print(f"[AFTER]  {format_user(new_user, paid=after_paid, year=cur_year)}")
             print(f"[SUCCESS] Nouvel utilisateur (ID: {new_user.id}) créé avec succès.")
         else:
             # Under dry-run, simulate attributes for logging
             new_user.id = "(nouveau)"
-            print(f"[AFTER]  {format_user(new_user)}")
+            print(f"[AFTER]  {format_user(new_user, paid=after_paid, year=cur_year)}")
             print("[DRY-RUN] Simulation : création non enregistrée en base.")
             db.rollback()
 
@@ -198,7 +247,14 @@ def main():
         "--accepts-notifications",
         dest="notifications",
         default=None,
-        help="Activer ou désactiver les notifications par email (true/false, 1/0, yes/no).",
+        help="Activer ou désactiver les notifications par email (Oui/Yes, Non/No).",
+    )
+    parser.add_argument(
+        "--paid",
+        dest="paid",
+        default=None,
+        choices=["yes", "oui", "no", "non", "due", "must", "doit"],
+        help="État de la cotisation annuelle pour l'année en cours : Oui/Yes, Non/No, Due/Doit/Must.",
     )
     parser.add_argument(
         "--enable-notifications",
@@ -236,18 +292,8 @@ def main():
             "Exemple : python3 script/update_user.py user@example.com --prenom Jean --nom Dupont"
         )
 
-    # Resolve notifications boolean
-    if args.enable_notif and args.disable_notif:
-        parser.error(
-            "Impossible de spécifier à la fois --enable-notifications et --disable-notifications."
-        )
-
     accepts_notifications: Optional[bool] = None
-    if args.enable_notif:
-        accepts_notifications = True
-    elif args.disable_notif:
-        accepts_notifications = False
-    elif args.notifications is not None:
+    if args.notifications is not None:
         try:
             accepts_notifications = parse_notifications_value(args.notifications)
         except ValueError as err:
@@ -267,6 +313,15 @@ def main():
     prenom: Optional[str] = None
     if args.prenom is not None:
         prenom = args.prenom.strip()
+
+    paid: Optional[bool] = None
+    paid_provided = False
+    if args.paid is not None:
+        paid_provided = True
+        try:
+            paid = parse_paid_value(args.paid)
+        except ValueError as err:
+            parser.error(str(err))
 
     # Database session setup
     if args.db_url:
@@ -297,6 +352,8 @@ def main():
             telephone=telephone,
             telephone_provided=telephone_provided,
             accepts_notifications=accepts_notifications,
+            paid=paid,
+            paid_provided=paid_provided,
             dry_run=args.dry_run,
         )
     except Exception as e:
