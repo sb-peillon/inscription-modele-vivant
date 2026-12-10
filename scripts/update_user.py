@@ -28,16 +28,16 @@ from src.database import SessionLocal, engine
 
 
 def format_paid_value(paid: Optional[bool]) -> str:
-    """Format paid attribute as 'Yes', 'No', or 'Due' (if None)."""
+    """Format paid attribute as 'Yes', 'No', or 'Trial' (if None)."""
     if paid is True:
         return "Yes"
     if paid is False:
         return "No"
-    return "Due"
+    return "Trial"
 
 
 def parse_paid_value(value: Optional[str]) -> Optional[bool]:
-    """Parse string representation of 3-state paid value: Yes, No, Due."""
+    """Parse string representation of 3-state paid value: Yes, No, Trial."""
     if value is None:
         return None
     normalized = value.strip().lower()
@@ -45,11 +45,11 @@ def parse_paid_value(value: Optional[str]) -> Optional[bool]:
         return True
     if normalized in ("no", "non", "0"):
         return False
-    if normalized in ("must", "doit", "due", "none"):
+    if normalized in ("trial", "essai", "none"):
         return None
     raise ValueError(
         f"Valeur invalide pour --paid : '{value}'. "
-        "Choisissez parmi : 'Oui/Yes', 'Non/No', 'Due/Doit/Must'."
+        "Choisissez parmi : 'Oui/Yes', 'Non/No', 'Essai/Trial'."
     )
 
 
@@ -253,8 +253,8 @@ def main():
         "--paid",
         dest="paid",
         default=None,
-        choices=["yes", "oui", "no", "non", "due", "must", "doit"],
-        help="État de la cotisation annuelle pour l'année en cours : Oui/Yes, Non/No, Due/Doit/Must.",
+        choices=["yes", "oui", "no", "non", "trial", "essai"],
+        help="État de la cotisation annuelle pour l'année en cours : Oui/Yes, Non/No, Essai/Trial.",
     )
     parser.add_argument(
         "--enable-notifications",
