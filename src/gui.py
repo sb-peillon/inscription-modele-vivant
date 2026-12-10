@@ -14,6 +14,7 @@ from .database import SessionLocal
 from . import crud
 from . import schemas
 from . import models
+from .crud import get_current_subscription_year, SUBSCRIPTION_START_DATE
 from typing import Optional
 from string import Template
 from pathlib import Path
@@ -31,6 +32,10 @@ logger = logging.getLogger(__name__)
 NEW_SESSION_KEY = "<Nouvelle>"
 DEFAULT_CAPACITY = "10" # String
 DEFAULT_HEIGHT = 55 # TextField height
+
+# Date de début de l'année de cotisation (par défaut 1er septembre)
+# Paramétrable par variable dans le code : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"
+SUBSCRIPTION_START_DATE = crud.SUBSCRIPTION_START_DATE
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -451,6 +456,10 @@ async def flet_main(page: ft.Page):
             for tbl in widget_pool["wait_tables"].values():
                 tbl.rows.clear()
 
+            current_sub_year = get_current_subscription_year(start_date=SUBSCRIPTION_START_DATE)
+            year_subs = crud.get_subscriptions_by_year(db, current_sub_year)
+            user_sub_map = {s.user_id: s.paid for s in year_subs}
+
             # Remplir les tables par session selon l'ordre d'inscription (id croissant)
             for i, sess in enumerate(sessions):
                 regs = crud.get_registrations_by_session(db, sess.id)
@@ -467,19 +476,30 @@ async def flet_main(page: ft.Page):
                             btn.data = False
                         elif btn.data is False:
                             btn.icon = ft.Icons.INDETERMINATE_CHECK_BOX
-                            btn.icon_color = ft.Colors.ORANGE_700
+                            btn.icon_color = ft.Colors.ORANGE_600
                             btn.data = None
                         else:
                             btn.icon = ft.Icons.CHECK_BOX
                             btn.icon_color = ft.Colors.BLUE_800
                             btn.data = True
 
-                    def check_click(e):
+                    async def check_click(e):
                         # Cotisation annuelle
-                        e.control.selected = not e.control.selected
+                        # e.control.selected = not e.control.selected  # we use .data instead
                         widget_pool["status_text"].value = ""
                         widget_pool["status_text"].color = ft.Colors.GREEN_700
                         update_icon(e.control)
+
+                        # Enregistrement du contenu de btn.data dans la table SQL subscriptions
+                        db_sub = SessionLocal()
+                        try:
+                            reg = crud.get_registration_by_id(db_sub, r_id)
+                            if reg:
+                                cur_year = get_current_subscription_year(start_date=SUBSCRIPTION_START_DATE)
+                                crud.set_subscription(db_sub, user_id=reg.user_id, year=cur_year, paid=e.control.data)
+                        finally:
+                            db_sub.close()
+                        await load_data()
                         myupdate(page)
                         page.pubsub.send_others("refresh")
                     return check_click
@@ -518,14 +538,24 @@ async def flet_main(page: ft.Page):
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
+                        sub_paid = user_sub_map.get(user.id, False) if user else False
+                        if sub_paid is True:
+                            btn_icon = ft.Icons.CHECK_BOX
+                            btn_color = ft.Colors.BLUE_800
+                        elif sub_paid is None:
+                            btn_icon = ft.Icons.INDETERMINATE_CHECK_BOX
+                            btn_color = ft.Colors.ORANGE_600
+                        else:
+                            btn_icon = ft.Icons.CHECK_BOX_OUTLINE_BLANK
+                            btn_color = ft.Colors.GREY_700
                         cells.append(ft.DataCell(ft.IconButton(
-                            icon=ft.Icons.CHECK_BOX_OUTLINE_BLANK,  # Icône quand décoché
+                            icon=btn_icon,  # Icône selon l'état actuel
                             # selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
-                            icon_color=ft.Colors.GREY_700,
+                            icon_color=btn_color,
                             # selected_icon_color=ft.Colors.BLUE_800,
-                            selected=False,                         # État initial
-                            data=False,  # False, True or None to emulate 3 states
-                            tooltip="Cocher 2 fois si payée,\n1 fois si scéance d'essai",
+                            # selected=sub_paid is True,              # État initial
+                            data=sub_paid,  # False, True or None to emulate 3 states
+                            tooltip="Cocher 2 fois si payée,\n1 fois si séance d'essai",
                             on_long_press=on_check_subscription_handler(reg.id)
                         )))
                         cells.append(
@@ -560,14 +590,24 @@ async def flet_main(page: ft.Page):
                         cells.append(ft.DataCell(ft.Text(user.telephone or "-")))
                     cells.append(ft.DataCell(ft.Text(date_str, weight=hl_weight, color=hl_text_color)))
                     if context_pool["is_admin"]:
+                        sub_paid = user_sub_map.get(user.id, False) if user else False
+                        if sub_paid is True:
+                            btn_icon = ft.Icons.CHECK_BOX
+                            btn_color = ft.Colors.BLUE_800
+                        elif sub_paid is None:
+                            btn_icon = ft.Icons.INDETERMINATE_CHECK_BOX
+                            btn_color = ft.Colors.ORANGE_600
+                        else:
+                            btn_icon = ft.Icons.CHECK_BOX_OUTLINE_BLANK
+                            btn_color = ft.Colors.GREY_700
                         cells.append(ft.DataCell(ft.IconButton(
-                            icon=ft.Icons.CHECK_BOX_OUTLINE_BLANK,  # Icône quand décoché
+                            icon=btn_icon,  # Icône selon l'état actuel
                             # selected_icon=ft.Icons.CHECK_BOX,       # Icône quand coché
-                            icon_color=ft.Colors.GREY_700,
+                            icon_color=btn_color,
                             # selected_icon_color=ft.Colors.BLUE_800,
-                            selected=False,                         # État initial
-                            data=False,  # False, True or None to emulate 3 states
-                            tooltip="Cocher 2 fois si payée,\n1 fois si scéance d'essai",
+                            # selected=sub_paid is True,              # État initial
+                            data=sub_paid,  # False, True or None to emulate 3 states
+                            tooltip="Cocher 2 fois si payée,\n1 fois si séance d'essai",
                             on_long_press=on_check_subscription_handler(reg.id)
                         )))
                         cells.append(

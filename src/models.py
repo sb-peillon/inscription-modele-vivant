@@ -19,6 +19,7 @@ class User(Base):
 
     registrations = relationship("Registration", back_populates="user", cascade="all, delete-orphan")
     notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
+    subscriptions = relationship("Subscription", back_populates="user", cascade="all, delete-orphan")
 
 
 class Session(Base):
@@ -61,3 +62,15 @@ class Notification(Base):
 
     user = relationship("User", back_populates="notifications")
     session = relationship("Session", back_populates="notifications")
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    year = Column(String, nullable=False)  # année de cotisation. Exemple: "2026" pour l'année 2026-2027
+    paid = Column(Boolean, nullable=True)  # False si non payé, None si personne déjà venue mais non payé, True si payé
+
+    user = relationship("User", back_populates="subscriptions")
+

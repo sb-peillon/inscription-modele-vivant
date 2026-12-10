@@ -107,3 +107,24 @@ class NotificationResponse(NotificationBase):
 
     class Config:
         from_attributes = True
+
+
+# --- SUBSCRIPTION SCHEMAS ---
+class SubscriptionBase(BaseModel):
+    user_id: int
+    year: str
+    paid: Optional[bool] = None
+
+class SubscriptionCreate(SubscriptionBase):
+    pass
+
+class SubscriptionUpdate(BaseModel):
+    paid: Optional[bool] = None
+
+class SubscriptionResponse(SubscriptionBase):
+    id: int
+    user: Optional[UserResponse] = None
+
+    class Config:
+        from_attributes = True
+

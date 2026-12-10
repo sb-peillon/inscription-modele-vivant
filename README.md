@@ -13,6 +13,7 @@ Attention la modification des données d'une session (nom, date, heure...) empil
 
 Tables SQL:
 * users (données personnelles des inscrits)
+* subscriptions (cotisation annuelle, débutant au 1er septembre)
 * sessions (date, type de session d'atelier, et nombre max de candidats)
 * registrations (inscription d'un utilisateur à une session)
 * notifications (envoi de mail pour informer des nouvelles sessions)
@@ -20,7 +21,7 @@ Tables SQL:
 Les utilisateurs sont identifiés par leur email, ce qui permet de préremplir automatiquement le formulaire pour un utilisateur déjà connu. L'interface est mise à jour en temps réel pour tous les utilisateurs connectés.  
 L'interface affiche les sessions à venir uniquement, mais les infos des sessions passées sont conservées en base de données.
 
-Le mode administrateur permet de lire les infos personnelles des utilisateurs (autrement cachées), de supprimer des utilisateurs qui se désistent afin de gérer la liste d'attente. Il permet aussi de gérer, modifier ou notifier les sessions d'atelier.
+Le mode administrateur permet de lire les infos personnelles des utilisateurs (autrement cachées), de supprimer des utilisateurs qui se désistent afin de gérer la liste d'attente, ainsi que les cotisations annuelles. Il permet aussi de gérer, modifier ou notifier les sessions d'atelier.
 
 L'interface GUI est dynamique et reflête toute modication extérieure en temps-réel.
 
@@ -186,6 +187,14 @@ CREATE TABLE users (
 	PRIMARY KEY (id)
 );
 
+CREATE TABLE subscriptions (
+	id INTEGER NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	year VARCHAR NOT NULL,     -- année de cotisation. Exemple: "2026" pour l'année 2026-2027
+	paid BOOLEAN,              -- False si non payé, None si personne déjà venue mais non payé, True si payé
+	PRIMARY KEY (id)
+);
+
 CREATE TABLE sessions (
 	id INTEGER NOT NULL, 
 	atelier VARCHAR NOT NULL,  -- pose courte, pose longue, portrait
@@ -193,7 +202,7 @@ CREATE TABLE sessions (
 	start_time TIME,           -- heure de début
 	end_time TIME,             -- heure de fin
 	capacity INTEGER NOT NULL, -- nombre max de participants avant liste d'attente
-	cancelled BOOLEAN, 
+	cancelled BOOLEAN,         -- session annulée/supprimée
 	created_at DATETIME, 
 	PRIMARY KEY (id)
 );

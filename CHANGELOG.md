@@ -44,6 +44,16 @@ if self.__session:
     )
 ```
 
+# v0.9.0 - 2026-12-10
+
+### Added
+* SQL Annual Subscription table, with new subscription year set to 1st September
+
+### Changed
+* The Annual Subscription buttons now have 3 states
+
+---
+
 # v0.8.0 - 2026-12-09
 
 ### Added

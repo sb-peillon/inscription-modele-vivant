@@ -1,9 +1,45 @@
 # Copyright 2026 Stéphane Peillon
 # SPDX-License-Identifier: Apache-2.0
 
+from datetime import date, datetime
+from typing import Optional, Union, Tuple, List
 from sqlalchemy.orm import Session
 from . import models
 from . import schemas
+
+# Date de début de l'année de cotisation (par défaut : 1er septembre)
+# Paramétrable par variable dans le code : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"
+SUBSCRIPTION_START_DATE: Union[Tuple[int, int], str] = (9, 1)
+
+def get_subscription_start_month_day(start_date: Optional[Union[Tuple[int, int], list, str]] = None) -> Tuple[int, int]:
+    """Retourne le tuple (mois, jour) pour le début de l'année de cotisation."""
+    val = start_date if start_date is not None else SUBSCRIPTION_START_DATE
+    if isinstance(val, (tuple, list)) and len(val) == 2:
+        return int(val[0]), int(val[1])
+    if isinstance(val, str):
+        parts = val.replace("/", "-").split("-")
+        if len(parts) == 2:
+            return int(parts[0]), int(parts[1])
+    return (9, 1)
+
+def get_current_subscription_year(
+    d: Optional[Union[date, datetime]] = None,
+    start_date: Optional[Union[Tuple[int, int], list, str]] = None
+) -> str:
+    """
+    Retourne l'année de cotisation sous forme de chaîne (ex: "2026" pour l'année 2026-2027).
+    L'année de cotisation commence à la date paramétrée (par défaut le 1er septembre).
+    """
+    if d is None:
+        d = date.today()
+    elif isinstance(d, datetime):
+        d = d.date()
+
+    start_month, start_day = get_subscription_start_month_day(start_date)
+    if (d.month, d.day) >= (start_month, start_day):
+        return str(d.year)
+    else:
+        return str(d.year - 1)
 
 # --- USERS ---
 def get_users(db: Session):
@@ -159,6 +195,9 @@ def delete_session(db: Session, session_id: int):
 def get_registrations(db: Session):
     return db.query(models.Registration).order_by(models.Registration.id.asc()).all()
 
+def get_registration_by_id(db: Session, registration_id: int):
+    return db.query(models.Registration).filter(models.Registration.id == registration_id).first()
+
 def get_registrations_by_session(db: Session, session_id: int):
     return db.query(models.Registration).filter(models.Registration.session_id == session_id).order_by(models.Registration.id.asc()).all()
 
@@ -298,3 +337,46 @@ def delete_notification(db: Session, notification_id: int):
     db.delete(db_item)
     db.commit()
     return True
+
+# --- SUBSCRIPTIONS ---
+def get_subscriptions(db: Session):
+    return db.query(models.Subscription).order_by(models.Subscription.id.asc()).all()
+
+def get_subscription_by_id(db: Session, subscription_id: int):
+    return db.query(models.Subscription).filter(models.Subscription.id == subscription_id).first()
+
+def get_subscription(db: Session, user_id: int, year: str):
+    return db.query(models.Subscription).filter(
+        models.Subscription.user_id == user_id,
+        models.Subscription.year == year
+    ).first()
+
+def get_subscriptions_by_user(db: Session, user_id: int):
+    return db.query(models.Subscription).filter(
+        models.Subscription.user_id == user_id
+    ).order_by(models.Subscription.year.desc()).all()
+
+def get_subscriptions_by_year(db: Session, year: str):
+    return db.query(models.Subscription).filter(
+        models.Subscription.year == year
+    ).all()
+
+def set_subscription(db: Session, user_id: int, year: str, paid: Optional[bool]):
+    sub = get_subscription(db, user_id, year)
+    if sub:
+        sub.paid = paid
+    else:
+        sub = models.Subscription(user_id=user_id, year=year, paid=paid)
+        db.add(sub)
+    db.commit()
+    db.refresh(sub)
+    return sub
+
+def delete_subscription(db: Session, subscription_id: int):
+    db_item = get_subscription_by_id(db, subscription_id)
+    if not db_item:
+        return False
+    db.delete(db_item)
+    db.commit()
+    return True
+

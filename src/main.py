@@ -176,6 +176,14 @@ def ensure_notification_schema():
 
 ensure_notification_schema()
 
+# Migration / création automatique de la table subscriptions
+def ensure_subscription_schema():
+    inspector = inspect(engine)
+    if "subscriptions" not in inspector.get_table_names():
+        models.Base.metadata.create_all(bind=engine)
+
+ensure_subscription_schema()
+
 # Initialisation des sessions par défaut si la table est vide
 def init_default_sessions():
     db = SessionLocal()
@@ -203,7 +211,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface Web Flet intégrée.",
-    version="0.8.0",
+    version="0.9.0",
     lifespan=lifespan,
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod
@@ -336,6 +344,48 @@ def delete_notification(notification_id: int, db: Session = Depends(get_db)):
     if not success:
         raise HTTPException(status_code=404, detail="Notification non trouvée")
     return {"message": "Notification supprimée avec succès"}
+
+# --- SUBSCRIPTIONS ENDPOINTS ---
+@app.get("/api/subscriptions", response_model=List[schemas.SubscriptionResponse], tags=["Subscriptions"], dependencies=[Depends(verify_api_key)])
+def read_subscriptions(user_id: Optional[int] = None, year: Optional[str] = None, db: Session = Depends(get_db)):
+    if user_id is not None and year is not None:
+        sub = crud.get_subscription(db, user_id, year)
+        return [sub] if sub else []
+    elif user_id is not None:
+        return crud.get_subscriptions_by_user(db, user_id)
+    elif year is not None:
+        return crud.get_subscriptions_by_year(db, year)
+    return crud.get_subscriptions(db)
+
+@app.post("/api/subscriptions", response_model=schemas.SubscriptionResponse, tags=["Subscriptions"], dependencies=[Depends(verify_api_key)])
+def create_or_update_subscription(sub: schemas.SubscriptionCreate, db: Session = Depends(get_db)):
+    if not db.query(models.User).filter(models.User.id == sub.user_id).first():
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    return crud.set_subscription(db, user_id=sub.user_id, year=sub.year, paid=sub.paid)
+
+@app.get("/api/subscriptions/{subscription_id}", response_model=schemas.SubscriptionResponse, tags=["Subscriptions"], dependencies=[Depends(verify_api_key)])
+def read_subscription(subscription_id: int, db: Session = Depends(get_db)):
+    sub = crud.get_subscription_by_id(db, subscription_id)
+    if not sub:
+        raise HTTPException(status_code=404, detail="Cotisation non trouvée")
+    return sub
+
+@app.put("/api/subscriptions/{subscription_id}", response_model=schemas.SubscriptionResponse, tags=["Subscriptions"], dependencies=[Depends(verify_api_key)])
+def update_subscription(subscription_id: int, sub_update: schemas.SubscriptionUpdate, db: Session = Depends(get_db)):
+    sub = crud.get_subscription_by_id(db, subscription_id)
+    if not sub:
+        raise HTTPException(status_code=404, detail="Cotisation non trouvée")
+    sub.paid = sub_update.paid
+    db.commit()
+    db.refresh(sub)
+    return sub
+
+@app.delete("/api/subscriptions/{subscription_id}", tags=["Subscriptions"], dependencies=[Depends(verify_api_key)])
+def delete_subscription(subscription_id: int, db: Session = Depends(get_db)):
+    success = crud.delete_subscription(db, subscription_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Cotisation non trouvée")
+    return {"message": "Cotisation supprimée avec succès"}
 
 # Intégration de l'application GUI Flet sur la racine Web / avec les assets du dossier data
 app.mount("/", flet_fastapi.app(flet_main, assets_dir=str(ASSETS_DIR)))

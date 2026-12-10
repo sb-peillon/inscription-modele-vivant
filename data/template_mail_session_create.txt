@@ -57,7 +57,7 @@ Pour ne plus recevoir nos e-mails : ${unsubscribe}
         <li>L'adhésion annuelle à Baie des Arts (20 €) est obligatoire à partir de la deuxième séance</li>
         <li>Une participation à l'installation et rangement du matériel est demandée aux participants</li>
         <li>Merci d'arriver 20 minutes à l'avance le temps de l'installation</li>
-        <li>Pour des raisons de sécurité et par respect pour les modèles, la porte extérieure est fermée au début de la scéance</li>
+        <li>Pour des raisons de sécurité et par respect pour les modèles, la porte extérieure est fermée au début de la séance</li>
       </ul>
     </div>
 
