@@ -25,6 +25,7 @@ from .security import (
     admin_login_attempts,
     MAX_FAILED_ATTEMPTS,
     LOCKOUT_DURATION,
+    constant_time_compare,
 )
 
 logger = logging.getLogger(__name__)
@@ -1340,13 +1341,13 @@ async def flet_main(page: ft.Page):
                 admin_login_attempts[client_ip] = ip_data
 
             # Mot de passe lu depuis le champ Email (ADMIN_PASSWORD ou API_KEY)
-            valid_passwords = {
+            valid_passwords = [
                 p for p in [
                     os.getenv("ADMIN_PASSWORD"),
                     os.getenv("API_KEY"),
                 ] if p
-            }
-            if entered_pwd and entered_pwd in valid_passwords:
+            ]
+            if entered_pwd and any(constant_time_compare(entered_pwd, p) for p in valid_passwords):
                 # Connexion réussie : réinitialisation des échecs pour cette IP
                 admin_login_attempts[client_ip] = {"failed_attempts": 0, "locked_until": 0.0}
                 security_logger.info(

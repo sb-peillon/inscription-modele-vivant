@@ -3,6 +3,7 @@
 
 import time
 import logging
+import secrets
 from pathlib import Path
 from fastapi import Request
 
@@ -42,3 +43,15 @@ def get_client_ip(request: Request) -> str:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "127.0.0.1"
+
+
+def constant_time_compare(provided: str, expected: str) -> bool:
+    """Compare deux valeurs en temps constant pour éviter l'attaque par timing.
+
+    Les deux arguments sont encodés en UTF-8 afin de supporter
+    des chaînes non-ASCII (secrets.compare_digest exige des ASCII pour str).
+    Retourne False si un des deux arguments n'est pas une str.
+    """
+    if not isinstance(provided, str) or not isinstance(expected, str):
+        return False
+    return secrets.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))

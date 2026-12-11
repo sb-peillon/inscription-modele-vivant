@@ -24,6 +24,7 @@ from .security import (
     MAX_FAILED_ATTEMPTS,
     LOCKOUT_DURATION,
     get_client_ip,
+    constant_time_compare,
 )
 
 # Chargement du fichier .env
@@ -98,7 +99,7 @@ async def verify_api_key(request: Request, api_key: str = Security(api_key_heade
             )
 
     # 3. Clé incorrecte
-    if api_key != API_KEY_VALUE:
+    if not constant_time_compare(api_key, API_KEY_VALUE):
         current_fails = ip_data.get("failed_attempts", 0) + 1
         if current_fails >= MAX_FAILED_ATTEMPTS:
             locked_until = now + LOCKOUT_DURATION
