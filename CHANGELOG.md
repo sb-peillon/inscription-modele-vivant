@@ -48,6 +48,10 @@ if self.__session:
 
 ### Added
 * Add "paid" field in update_user.py command-line tool
+* Time penalty if wrong password (anti brute-force)
+
+### Changed
+* Security: Constant-time password check
 
 ---
 

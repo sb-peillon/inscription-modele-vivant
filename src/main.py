@@ -1,6 +1,7 @@
 # Copyright 2026 Stéphane Peillon
 # SPDX-License-Identifier: Apache-2.0
 
+import asyncio
 import os
 import time
 from contextlib import asynccontextmanager
@@ -100,6 +101,7 @@ async def verify_api_key(request: Request, api_key: str = Security(api_key_heade
 
     # 3. Clé incorrecte
     if not constant_time_compare(api_key, API_KEY_VALUE):
+        await asyncio.sleep(1)
         current_fails = ip_data.get("failed_attempts", 0) + 1
         if current_fails >= MAX_FAILED_ATTEMPTS:
             locked_until = now + LOCKOUT_DURATION
@@ -212,7 +214,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface Web Flet intégrée.",
-    version="0.9.0",
+    version="0.9.1",
     lifespan=lifespan,
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod
