@@ -14,6 +14,7 @@ from .database import SessionLocal
 from . import crud
 from . import schemas
 from . import models
+from .constants import MAX_STRING_LENGTH
 from .crud import get_current_subscription_year, SUBSCRIPTION_START_DATE
 from typing import Optional
 from string import Template
@@ -1456,14 +1457,15 @@ async def flet_main(page: ft.Page):
             label="Adresse Email *",
             width=350,
             hint_text="Entrez votre email pour auto-compléter",
+            max_length=MAX_STRING_LENGTH,
             # autofocus=True
         )
         widget_pool["txt_email"].on_change = on_email_changed
         widget_pool["txt_email"].on_submit = on_email_changed
 
-        widget_pool["txt_prenom"] = ft.TextField(label="Prénom *", width=350)
-        widget_pool["txt_nom"] = ft.TextField(label="Nom *", width=350)
-        widget_pool["txt_tel"] = ft.TextField(label="Téléphone", width=350)
+        widget_pool["txt_prenom"] = ft.TextField(label="Prénom *", width=350, max_length=MAX_STRING_LENGTH)
+        widget_pool["txt_nom"] = ft.TextField(label="Nom *", width=350, max_length=MAX_STRING_LENGTH)
+        widget_pool["txt_tel"] = ft.TextField(label="Téléphone", width=350, max_length=MAX_STRING_LENGTH)
         widget_pool["txt_tel"].on_change = on_tel_changed
 
         widget_pool["dd_session"] = ft.Dropdown(
@@ -1504,13 +1506,15 @@ async def flet_main(page: ft.Page):
         widget_pool["txt_admin_atelier"] = ft.TextField(
             label="Nom de l'atelier *",
             hint_text="Ex: Pose courte, Pose longue, Portrait...",
-            width=350
+            width=350,
+            max_length=MAX_STRING_LENGTH
         )
         widget_pool["txt_admin_date"] = ft.TextField(
             label="Date de l'atelier",
             hint_text="JJ/MM/AAAA",
             width=350,
             height=DEFAULT_HEIGHT,
+            max_length=MAX_STRING_LENGTH,
             suffix=ft.IconButton(
                 icon=ft.Icons.CALENDAR_MONTH,
                 tooltip="Ouvrir le calendrier",
@@ -1522,6 +1526,7 @@ async def flet_main(page: ft.Page):
             hint_text="HH:MM",
             width=170,
             height=DEFAULT_HEIGHT,
+            max_length=MAX_STRING_LENGTH,
             suffix=ft.IconButton(
                 icon=ft.Icons.ACCESS_TIME,
                 tooltip="Sélectionner l'heure de début",
@@ -1533,6 +1538,7 @@ async def flet_main(page: ft.Page):
             hint_text="HH:MM",
             width=170,
             height=DEFAULT_HEIGHT,
+            max_length=MAX_STRING_LENGTH,
             suffix=ft.IconButton(
                 icon=ft.Icons.ACCESS_TIME,
                 tooltip="Sélectionner l'heure de fin",
@@ -1551,6 +1557,7 @@ async def flet_main(page: ft.Page):
             label="Capacité max de l'atelier *",
             value=DEFAULT_CAPACITY,
             width=350,
+            max_length=MAX_STRING_LENGTH,
             keyboard_type=ft.KeyboardType.NUMBER
         )
         btn_admin = ft.TextButton(

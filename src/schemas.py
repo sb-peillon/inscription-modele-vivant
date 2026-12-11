@@ -1,26 +1,28 @@
 # Copyright 2026 Stéphane Peillon
 # SPDX-License-Identifier: Apache-2.0
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, Literal
 from datetime import datetime, date as date_type, time as time_type
 
+from .constants import MAX_STRING_LENGTH
+
 # --- USER SCHEMAS ---
 class UserBase(BaseModel):
-    nom: str
-    prenom: str
-    email: EmailStr
-    telephone: Optional[str] = None
+    nom: str = Field(max_length=MAX_STRING_LENGTH)
+    prenom: str = Field(max_length=MAX_STRING_LENGTH)
+    email: EmailStr = Field(max_length=MAX_STRING_LENGTH)
+    telephone: Optional[str] = Field(default=None, max_length=MAX_STRING_LENGTH)
     accepts_notifications: bool = True
 
 class UserCreate(UserBase):
     pass
 
 class UserUpdate(BaseModel):
-    nom: Optional[str] = None
-    prenom: Optional[str] = None
-    email: Optional[EmailStr] = None
-    telephone: Optional[str] = None
+    nom: Optional[str] = Field(default=None, max_length=MAX_STRING_LENGTH)
+    prenom: Optional[str] = Field(default=None, max_length=MAX_STRING_LENGTH)
+    email: Optional[EmailStr] = Field(default=None, max_length=MAX_STRING_LENGTH)
+    telephone: Optional[str] = Field(default=None, max_length=MAX_STRING_LENGTH)
     accepts_notifications: Optional[bool] = None
 
 class UserResponse(UserBase):
@@ -33,7 +35,7 @@ class UserResponse(UserBase):
 
 # --- SESSION SCHEMAS ---
 class SessionBase(BaseModel):
-    atelier: str
+    atelier: str = Field(max_length=MAX_STRING_LENGTH)
     date: Optional[date_type] = None
     start_time: Optional[time_type] = None
     end_time: Optional[time_type] = None
@@ -44,7 +46,7 @@ class SessionCreate(SessionBase):
     pass
 
 class SessionUpdate(BaseModel):
-    atelier: Optional[str] = None
+    atelier: Optional[str] = Field(default=None, max_length=MAX_STRING_LENGTH)
     date: Optional[date_type] = None
     start_time: Optional[time_type] = None
     end_time: Optional[time_type] = None
@@ -65,10 +67,10 @@ class RegistrationCreate(BaseModel):
     session_id: int
 
 class UserRegistrationCreate(BaseModel):
-    nom: str
-    prenom: str
-    email: EmailStr
-    telephone: Optional[str] = None
+    nom: str = Field(max_length=MAX_STRING_LENGTH)
+    prenom: str = Field(max_length=MAX_STRING_LENGTH)
+    email: EmailStr = Field(max_length=MAX_STRING_LENGTH)
+    telephone: Optional[str] = Field(default=None, max_length=MAX_STRING_LENGTH)
     accepts_notifications: Optional[bool] = True
     session_id: int
 
