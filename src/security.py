@@ -4,20 +4,14 @@
 import time
 import logging
 import secrets
-from pathlib import Path
 from fastapi import Request
 
-# Durée et seuil pour l'anti brute-force (administrateur & API REST)
-MAX_FAILED_ATTEMPTS = 3
-LOCKOUT_DURATION = 60  # pénalité de 60 secondes (1 minute)
+from .constants import MAX_FAILED_ATTEMPTS, LOCKOUT_DURATION, SECURITY_LOG_FILE
 
 # Dictionnaires de suivi des échecs par IP :
 # { client_ip: {"failed_attempts": int, "locked_until": float} }
 admin_login_attempts: dict[str, dict] = {}
 api_login_attempts: dict[str, dict] = {}
-
-# Configuration du fichier et du logger de sécurité
-SECURITY_LOG_FILE = Path(__file__).resolve().parent.parent / "data" / "security.log"
 
 security_logger = logging.getLogger("atelier_blanc.security")
 security_logger.setLevel(logging.INFO)

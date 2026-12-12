@@ -5,7 +5,6 @@ import asyncio
 import os
 import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Security, Request, status
 from fastapi.security import APIKeyHeader
@@ -19,11 +18,14 @@ from . import crud
 from .database import engine, get_db, SessionLocal
 import flet.fastapi as flet_fastapi
 from .gui import flet_main
+from .constants import (
+    ASSETS_DIR,
+    MAX_FAILED_ATTEMPTS,
+    LOCKOUT_DURATION,
+)
 from .security import (
     security_logger,
     api_login_attempts,
-    MAX_FAILED_ATTEMPTS,
-    LOCKOUT_DURATION,
     get_client_ip,
     constant_time_compare,
 )
@@ -138,9 +140,6 @@ async def verify_api_key(request: Request, api_key: str = Security(api_key_heade
         api_login_attempts[client_ip] = {"failed_attempts": 0, "locked_until": 0.0}
 
     return api_key
-
-# Chemin absolu vers le dossier des assets
-ASSETS_DIR = Path(__file__).resolve().parent.parent / "data"
 
 # Création des tables dans la base SQLite au démarrage
 models.Base.metadata.create_all(bind=engine)

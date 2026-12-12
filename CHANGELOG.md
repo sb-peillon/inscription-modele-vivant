@@ -52,7 +52,8 @@ if self.__session:
 
 ### Changed
 * Security: Constant-time password check
-* Max length (MAX_STRING_LENGTH = 64) for user entry fields (nom, prenom, email, telephone, atelier) in Flet widgets and Pydantic schemas
+* Max length (MAX_STRING_LENGTH) for user entry fields (nom, prenom, email, telephone, atelier) in Flet widgets and Pydantic schemas
+* Centralized all module-level constants in src/constants.py
 
 ---
 

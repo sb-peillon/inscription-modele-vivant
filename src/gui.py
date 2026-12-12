@@ -14,30 +14,27 @@ from .database import SessionLocal
 from . import crud
 from . import schemas
 from . import models
-from .constants import MAX_STRING_LENGTH
-from .crud import get_current_subscription_year, SUBSCRIPTION_START_DATE
+from .constants import (
+    MAX_STRING_LENGTH,
+    MAX_FAILED_ATTEMPTS,
+    LOCKOUT_DURATION,
+    NEW_SESSION_KEY,
+    DEFAULT_SESSION_CAPACITY,
+    DEFAULT_WIDGET_HEIGHT,
+    SUBSCRIPTION_START_DATE,
+)
+from .crud import get_current_subscription_year
 from typing import Optional
 from string import Template
-from pathlib import Path
 import html
 from .mail_notification import send_mail_async
 from .security import (
     security_logger,
     admin_login_attempts,
-    MAX_FAILED_ATTEMPTS,
-    LOCKOUT_DURATION,
     constant_time_compare,
 )
 
 logger = logging.getLogger(__name__)
-
-NEW_SESSION_KEY = "<Nouvelle>"
-DEFAULT_CAPACITY = "10" # String
-DEFAULT_HEIGHT = 55 # TextField height
-
-# Date de début de l'année de cotisation (par défaut 1er septembre)
-# Paramétrable par variable dans le code : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"
-SUBSCRIPTION_START_DATE = crud.SUBSCRIPTION_START_DATE
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -382,7 +379,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["txt_admin_date"].value = ""
                 widget_pool["txt_admin_start_time"].value = ""
                 widget_pool["txt_admin_end_time"].value = ""
-                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["txt_admin_capacity"].value = DEFAULT_SESSION_CAPACITY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
                 widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
@@ -393,7 +390,7 @@ async def flet_main(page: ft.Page):
                     widget_pool["txt_admin_date"].value = curr_sess.date.strftime("%d/%m/%Y") if curr_sess.date else ""
                     widget_pool["txt_admin_start_time"].value = curr_sess.start_time.strftime("%H:%M") if curr_sess.start_time else ""
                     widget_pool["txt_admin_end_time"].value = curr_sess.end_time.strftime("%H:%M") if curr_sess.end_time else ""
-                    widget_pool["txt_admin_capacity"].value = str(curr_sess.capacity) if curr_sess.capacity is not None else DEFAULT_CAPACITY
+                    widget_pool["txt_admin_capacity"].value = str(curr_sess.capacity) if curr_sess.capacity is not None else DEFAULT_SESSION_CAPACITY
                     widget_pool["btn_admin_delete"].disabled = False
                     widget_pool["btn_admin_save"].content = "Sauver"
                     widget_pool["btn_admin_save"].tooltip="Cliquer pour mettre à jour la session"
@@ -847,7 +844,7 @@ async def flet_main(page: ft.Page):
             widget_pool["txt_admin_date"].value = ""
             widget_pool["txt_admin_start_time"].value = ""
             widget_pool["txt_admin_end_time"].value = ""
-            widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+            widget_pool["txt_admin_capacity"].value = DEFAULT_SESSION_CAPACITY
             widget_pool["date_picker"].value = None
             widget_pool["start_time_picker"].value = None
             widget_pool["end_time_picker"].value = None
@@ -863,7 +860,7 @@ async def flet_main(page: ft.Page):
                     widget_pool["txt_admin_date"].value = sess.date.strftime("%d/%m/%Y") if sess.date else ""
                     widget_pool["txt_admin_start_time"].value = sess.start_time.strftime("%H:%M") if sess.start_time else ""
                     widget_pool["txt_admin_end_time"].value = sess.end_time.strftime("%H:%M") if sess.end_time else ""
-                    widget_pool["txt_admin_capacity"].value = str(sess.capacity) if sess.capacity is not None else DEFAULT_CAPACITY
+                    widget_pool["txt_admin_capacity"].value = str(sess.capacity) if sess.capacity is not None else DEFAULT_SESSION_CAPACITY
                     widget_pool["date_picker"].value = sess.date if sess.date else None
                     widget_pool["start_time_picker"].value = sess.start_time if sess.start_time else None
                     widget_pool["end_time_picker"].value = sess.end_time if sess.end_time else None
@@ -878,7 +875,7 @@ async def flet_main(page: ft.Page):
                     widget_pool["txt_admin_date"].value = ""
                     widget_pool["txt_admin_start_time"].value = ""
                     widget_pool["txt_admin_end_time"].value = ""
-                    widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                    widget_pool["txt_admin_capacity"].value = DEFAULT_SESSION_CAPACITY
                     widget_pool["date_picker"].value = None
                     widget_pool["start_time_picker"].value = None
                     widget_pool["end_time_picker"].value = None
@@ -891,7 +888,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["txt_admin_date"].value = ""
                 widget_pool["txt_admin_start_time"].value = ""
                 widget_pool["txt_admin_end_time"].value = ""
-                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["txt_admin_capacity"].value = DEFAULT_SESSION_CAPACITY
                 widget_pool["date_picker"].value = None
                 widget_pool["start_time_picker"].value = None
                 widget_pool["end_time_picker"].value = None
@@ -927,7 +924,7 @@ async def flet_main(page: ft.Page):
             widget_pool["txt_admin_date"].value = ""
             widget_pool["txt_admin_start_time"].value = ""
             widget_pool["txt_admin_end_time"].value = ""
-            widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+            widget_pool["txt_admin_capacity"].value = DEFAULT_SESSION_CAPACITY
             widget_pool["btn_admin_delete"].disabled = True
             widget_pool["btn_admin_save"].content = "Créer"
             widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
@@ -1026,7 +1023,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["txt_admin_date"].value = ""
                 widget_pool["txt_admin_start_time"].value = ""
                 widget_pool["txt_admin_end_time"].value = ""
-                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["txt_admin_capacity"].value = DEFAULT_SESSION_CAPACITY
                 widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
@@ -1151,7 +1148,7 @@ async def flet_main(page: ft.Page):
                         "atelier": n.session.atelier or "Atelier de modèle vivant",
                         "date_str": n.session.date.strftime("%d/%m/%Y") if (n.session.date and hasattr(n.session.date, "strftime")) else "Date à préciser",
                         "time_str": time_str,
-                        "capacity": n.session.capacity or int(DEFAULT_CAPACITY),
+                        "capacity": n.session.capacity or int(DEFAULT_SESSION_CAPACITY),
                     })
         finally:
             db.close()
@@ -1369,7 +1366,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["txt_admin_date"].value = ""
                 widget_pool["txt_admin_start_time"].value = ""
                 widget_pool["txt_admin_end_time"].value = ""
-                widget_pool["txt_admin_capacity"].value = DEFAULT_CAPACITY
+                widget_pool["txt_admin_capacity"].value = DEFAULT_SESSION_CAPACITY
                 widget_pool["btn_admin_delete"].disabled = True
                 widget_pool["btn_admin_save"].content = "Créer"
                 widget_pool["btn_admin_save"].tooltip="Cliquer pour créer la session"
@@ -1458,14 +1455,15 @@ async def flet_main(page: ft.Page):
             width=350,
             hint_text="Entrez votre email pour auto-compléter",
             max_length=MAX_STRING_LENGTH,
+            counter="",
             # autofocus=True
         )
         widget_pool["txt_email"].on_change = on_email_changed
         widget_pool["txt_email"].on_submit = on_email_changed
 
-        widget_pool["txt_prenom"] = ft.TextField(label="Prénom *", width=350, max_length=MAX_STRING_LENGTH)
-        widget_pool["txt_nom"] = ft.TextField(label="Nom *", width=350, max_length=MAX_STRING_LENGTH)
-        widget_pool["txt_tel"] = ft.TextField(label="Téléphone", width=350, max_length=MAX_STRING_LENGTH)
+        widget_pool["txt_prenom"] = ft.TextField(label="Prénom *", width=350, max_length=MAX_STRING_LENGTH, counter="")
+        widget_pool["txt_nom"] = ft.TextField(label="Nom *", width=350, max_length=MAX_STRING_LENGTH, counter="")
+        widget_pool["txt_tel"] = ft.TextField(label="Téléphone", width=350, max_length=MAX_STRING_LENGTH, counter="")
         widget_pool["txt_tel"].on_change = on_tel_changed
 
         widget_pool["dd_session"] = ft.Dropdown(
@@ -1507,14 +1505,16 @@ async def flet_main(page: ft.Page):
             label="Nom de l'atelier *",
             hint_text="Ex: Pose courte, Pose longue, Portrait...",
             width=350,
-            max_length=MAX_STRING_LENGTH
+            max_length=MAX_STRING_LENGTH,
+            counter="",
         )
         widget_pool["txt_admin_date"] = ft.TextField(
             label="Date de l'atelier",
             hint_text="JJ/MM/AAAA",
             width=350,
-            height=DEFAULT_HEIGHT,
+            height=DEFAULT_WIDGET_HEIGHT,
             max_length=MAX_STRING_LENGTH,
+            counter="",
             suffix=ft.IconButton(
                 icon=ft.Icons.CALENDAR_MONTH,
                 tooltip="Ouvrir le calendrier",
@@ -1525,8 +1525,9 @@ async def flet_main(page: ft.Page):
             label="Début",
             hint_text="HH:MM",
             width=170,
-            height=DEFAULT_HEIGHT,
+            height=DEFAULT_WIDGET_HEIGHT,
             max_length=MAX_STRING_LENGTH,
+            counter="",
             suffix=ft.IconButton(
                 icon=ft.Icons.ACCESS_TIME,
                 tooltip="Sélectionner l'heure de début",
@@ -1537,8 +1538,9 @@ async def flet_main(page: ft.Page):
             label="Fin",
             hint_text="HH:MM",
             width=170,
-            height=DEFAULT_HEIGHT,
+            height=DEFAULT_WIDGET_HEIGHT,
             max_length=MAX_STRING_LENGTH,
+            counter="",
             suffix=ft.IconButton(
                 icon=ft.Icons.ACCESS_TIME,
                 tooltip="Sélectionner l'heure de fin",
@@ -1555,9 +1557,10 @@ async def flet_main(page: ft.Page):
         )
         widget_pool["txt_admin_capacity"] = ft.TextField(
             label="Capacité max de l'atelier *",
-            value=DEFAULT_CAPACITY,
+            value=DEFAULT_SESSION_CAPACITY,
             width=350,
             max_length=MAX_STRING_LENGTH,
+            counter="",
             keyboard_type=ft.KeyboardType.NUMBER
         )
         btn_admin = ft.TextButton(

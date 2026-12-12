@@ -6,10 +6,7 @@ from typing import Optional, Union, Tuple, List
 from sqlalchemy.orm import Session
 from . import models
 from . import schemas
-
-# Date de début de l'année de cotisation (par défaut : 1er septembre)
-# Paramétrable par variable dans le code : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"
-SUBSCRIPTION_START_DATE: Union[Tuple[int, int], str] = (9, 1)
+from .constants import SUBSCRIPTION_START_DATE
 
 def get_subscription_start_month_day(start_date: Optional[Union[Tuple[int, int], list, str]] = None) -> Tuple[int, int]:
     """Retourne le tuple (mois, jour) pour le début de l'année de cotisation."""
