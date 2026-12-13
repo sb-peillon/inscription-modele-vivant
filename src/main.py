@@ -103,7 +103,7 @@ async def verify_api_key(request: Request, api_key: str = Security(api_key_heade
 
     # 3. Clé incorrecte
     if not constant_time_compare(api_key, API_KEY_VALUE):
-        await asyncio.sleep(1)
+        await asyncio.sleep(BAD_PASSWD_PENALTY)
         current_fails = ip_data.get("failed_attempts", 0) + 1
         if current_fails >= MAX_FAILED_ATTEMPTS:
             locked_until = now + LOCKOUT_DURATION

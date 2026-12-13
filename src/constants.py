@@ -4,17 +4,18 @@
 from pathlib import Path
 
 # Taille maximale (en caractères) des champs texte des entrées utilisateur
-MAX_STRING_LENGTH = 64
+MAX_STRING_LENGTH = 48
 
 # Anti brute-force (administrateur & API REST)
 MAX_FAILED_ATTEMPTS = 3
-LOCKOUT_DURATION = 60  # pénalité de 60 secondes (1 minute)
+LOCKOUT_DURATION = 60   # pénalité de 60 secondes (1 minute)
+BAD_PASSWD_PENALTY = 1  # in seconds
 
 # Chemins (valeurs dérivées de l'emplacement de ce fichier : src/)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SECURITY_LOG_FILE = PROJECT_ROOT / "data" / "security.log"
 DB_PATH = PROJECT_ROOT / "data" / "inscriptions.db"
-ASSETS_DIR = PROJECT_ROOT / "data"
+ASSETS_DIR = PROJECT_ROOT / "assets"
 
 # GUI
 NEW_SESSION_KEY = "<Nouvelle>"

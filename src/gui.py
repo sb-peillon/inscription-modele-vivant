@@ -1380,7 +1380,7 @@ async def flet_main(page: ft.Page):
                 await load_data()
                 myupdate(page)
             else:
-                await asyncio.sleep(1)
+                await asyncio.sleep(BAD_PASSWD_PENALTY)
                 current_fails = ip_data.get("failed_attempts", 0) + 1
                 if current_fails >= MAX_FAILED_ATTEMPTS:
                     locked_until = now + LOCKOUT_DURATION

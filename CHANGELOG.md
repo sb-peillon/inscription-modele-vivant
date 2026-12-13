@@ -44,11 +44,12 @@ if self.__session:
     )
 ```
 
-# v0.9.1 - 2026-12-XX
+# v0.9.1 - 2026-12-13
 
 ### Added
 * Add "paid" field in update_user.py command-line tool
 * Time penalty if wrong password (anti brute-force)
+* Splash screen with photo of the Atelier
 
 ### Changed
 * Security: Constant-time password check
