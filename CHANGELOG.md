@@ -3,10 +3,10 @@
 Les modifications notables du projet sont documentées dans ce fichier.
 
 TODO:
-Optimiser les envois de mails selon ceux déjà envoyés ou pas, ou ceux encore en attente  
+Optimiser les envois de mails selon ceux déjà envoyés ou pas, ou ceux encore en attente, en particulier si annulation  
 Faut-il contacter un user s'il passe de la liste d'attente à la liste principale (actuellement manuel pour contact humain)  
 
-Lorsque le worker d'envoi de mails est lancé, l'appli ne s'arrête plus d'un simple ctrl-C  
+Lorsque le worker d'envoi de mails est lancé, l'appli ne s'arrête plus d'un simple ctrl-C (to check)?  
 
 Exceptions à la déconnexion d'un client web desktop -> bug Flet 1.1.3 ?  
 Android client deconnextion/reconnection issue. Workaround implemented.  
@@ -44,7 +44,7 @@ if self.__session:
     )
 ```
 
-# v0.9.1 - 2026-12-13
+# v0.9.1 - 2026-12-14
 
 ### Added
 * Add "paid" field in update_user.py command-line tool
