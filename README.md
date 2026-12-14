@@ -45,14 +45,12 @@ Pour plus de détails, veuillez consulter les fichiers joints :
 ### Note sur le code généré par IA
 Certaines parties de ce code ont été développées avec l'assistance d'outils d'intelligence artificielle. Le choix de la licence Apache 2.0 garantit à tous les utilisateurs une sécurité juridique accrue concernant les droits d'usage et de brevets associés à ces portions de code.
 
-
 ## Coding environment
 Le projet a été réalisé avec l'IDE VSCodium et python 3.13  
 
 ### Continue extension for AI access
 Ouvrir le fichier `config.yaml` avec l'engrenage de la fenêtre Continue  
-Obtenir une clé API <https://aistudio.google.com>  
-ou <https://openrouter.ai/activity>
+Obtenir une clé API <https://openrouter.ai/activity>
 
 
 ## Create environment
@@ -146,7 +144,7 @@ docker cp serveur-fastapi:/app/data/inscriptions.db ./inscriptions.db
 docker exec serveur-fastapi python -c "import sqlite3; src=sqlite3.connect('/app/data/inscriptions.db'); dst=sqlite3.connect('/tmp/inscriptions_backup.db'); src.backup(dst); dst.close(); src.close()" && docker cp serveur-fastapi:/tmp/inscriptions_backup.db ./inscriptions_backup.db
 # Check integrity
 sqlite3 ./inscriptions_backup.db "PRAGMA integrity_check;"
-# Other better possibility for persistent storage of data (Docker Volume) and enhanced securoty
+# Other better possibility for persistent storage of data (Docker Volume) and enhanced security
 docker volume create volume-ateliers
 docker volume inspect volume-ateliers
 docker run -d \
@@ -157,7 +155,7 @@ docker run -d \
   -e TZ=Europe/Paris \
   -v volume-ateliers:/app/data \
   image-ateliers
-# For more security, you can add:
+# For even more security, you can add:
   --cap-drop=ALL \
   --security-opt=no-new-privileges \
   --read-only \

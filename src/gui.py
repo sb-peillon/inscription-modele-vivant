@@ -16,6 +16,7 @@ from . import schemas
 from . import models
 from .constants import (
     MAX_STRING_LENGTH,
+    BAD_PASSWD_PENALTY,
     MAX_FAILED_ATTEMPTS,
     LOCKOUT_DURATION,
     NEW_SESSION_KEY,

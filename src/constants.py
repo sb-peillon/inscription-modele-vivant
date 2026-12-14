@@ -3,6 +3,8 @@
 
 from pathlib import Path
 
+APP_VERSION = "0.9.1"
+
 # Taille maximale (en caractères) des champs texte des entrées utilisateur
 MAX_STRING_LENGTH = 48
 
@@ -23,6 +25,6 @@ DEFAULT_SESSION_CAPACITY = "10"  # String
 DEFAULT_WIDGET_HEIGHT = 55  # TextField height
 
 # Date de début de l'année de cotisation (par défaut : 1er septembre)
-# Paramétrable par variable dans le code : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"
+# Paramétrable ici : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"
 SUBSCRIPTION_START_DATE: tuple[int, int] = (9, 1)
 

@@ -20,6 +20,8 @@ import flet.fastapi as flet_fastapi
 from .gui import flet_main
 from .constants import (
     ASSETS_DIR,
+    APP_VERSION,
+    BAD_PASSWD_PENALTY,
     MAX_FAILED_ATTEMPTS,
     LOCKOUT_DURATION,
 )
@@ -213,7 +215,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="API d'inscription aux Ateliers Modèle Vivant",
     description="API REST avec interface Web Flet intégrée.",
-    version="0.9.1",
+    version=APP_VERSION,
     lifespan=lifespan,
 )
 # app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None) # secure prod
