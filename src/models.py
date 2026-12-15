@@ -8,6 +8,9 @@ from .database import Base
 
 class User(Base):
     __tablename__ = "users"
+    # SQLite : clause AUTOINCREMENT sur la clé primaire afin de ne pas
+    # réutiliser une clé libérée par la suppression d'une ligne
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id = Column(Integer, primary_key=True, index=True)
     nom = Column(String, nullable=False)
@@ -24,6 +27,9 @@ class User(Base):
 
 class Session(Base):
     __tablename__ = "sessions"
+    # SQLite : clause AUTOINCREMENT sur la clé primaire afin de ne pas
+    # réutiliser une clé libérée par la suppression d'une ligne
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id = Column(Integer, primary_key=True, index=True)
     atelier = Column(String, nullable=False)  # pose courte, pose longue, portrait

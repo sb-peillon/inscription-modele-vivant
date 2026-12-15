@@ -2,8 +2,8 @@
 [![License](https://shields.io)](https://opensource.org)
 
 Serveur Web d'inscription aux ateliers modèle vivant, avec gestion de file d'attente.  
-La GUI peut être avec FastAPI et Flet/Flutter (ASGI). Sinon Flask (WSGI). Django's too heavy for that.  
-Pour des raisons de souplesse et d'interactivité, FastAPI/Flet a été retenu.  
+La GUI est réalisée avec FastAPI et Flet/Flutter (ASGI) pour des raisons de souplesse et d'interactivité.  
+Sinon Flask (WSGI) était une autre possibilité. Django's too heavy for that.  
 L'accès à la base SQLlite se fait par SQLAlchemy  
 Les notifications par email se font par SMTP via Brevo (alternatives: Brevo [fr], MailJet [fr] Resend [us]...)  
 Attention la modification des données d'une session (nom, date, heure...) empile une nouvelle série de mails suite à la mise à jour  
@@ -13,14 +13,14 @@ Note: les adresses mails @example.com .org ou .net ne déclenchent pas de notifi
 ## Features
 
 Tables SQL:
-* users (données personnelles des inscrits)
-* subscriptions (cotisation annuelle, débutant au 1er septembre)
-* sessions (date, type de session d'atelier, et nombre max de candidats)
+* users    (données personnelles des inscrits)
+* sessions (type de session d'atelier, date, nombre max de candidats)
+* subscriptions (cotisation annuelle débutant au 1er septembre)
 * registrations (inscription d'un utilisateur à une session)
-* notifications (envoi de mail pour informer des nouvelles sessions)
+* notifications (envoi de mail pour informer des création/annulation de sessions)
 
 Les utilisateurs sont identifiés par leur email, ce qui permet de préremplir automatiquement le formulaire pour un utilisateur déjà connu. L'interface est mise à jour en temps réel pour tous les utilisateurs connectés.  
-L'interface affiche les sessions à venir uniquement, mais les infos des sessions passées sont conservées en base de données.
+L'interface affiche les sessions à venir uniquement, mais les infos des sessions passées ainsi que des cotisations annuelles sont conservées en base de données.
 
 Le mode administrateur permet de lire les infos personnelles des utilisateurs (autrement cachées), de supprimer des utilisateurs qui se désistent afin de gérer la liste d'attente, ainsi que les cotisations annuelles. Il permet aussi de gérer, modifier ou notifier les sessions d'atelier.
 
@@ -168,42 +168,34 @@ whois $IP
 mtr $IP
 ```
 
-Pour un hébergeur PaaS (Render, Railway, Hugging Face) :  
+Pour un hébergeur PaaS (Render, Railway, Hugging Face...) :  
 N'incluez pas le fichier .env. Allez simplement dans l'interface web de l'hébergeur, dans l'onglet "Environment Variables" (ou "Secrets"), et saisissez vos clés/valeurs une par une. L'hébergeur les injectera directement dans votre conteneur de manière sécurisée.
 
 ## Database
 
-On utilise 3 tables SQL:
+On utilise les tables SQL suivantes:
 ```SQL
+PRAGMA foreign_keys=OFF;
+
 CREATE TABLE users (
-	id INTEGER NOT NULL, 
+	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, 
 	nom VARCHAR NOT NULL, 
 	prenom VARCHAR NOT NULL, 
-	email VARCHAR NOT NULL,        -- clé unique d'identification en cas d'homonymes
+	email VARCHAR NOT NULL,                    -- clé unique d'identification en cas d'homonymes
 	telephone VARCHAR, 
-	accepts_notifications BOOLEAN, -- session notification by mail
+	accepts_notifications BOOLEAN DEFAULT '1', -- session notification by mail
 	created_at DATETIME, 
-	PRIMARY KEY (id)
-);
-
-CREATE TABLE subscriptions (
-	id INTEGER NOT NULL, 
-	user_id INTEGER NOT NULL, 
-	year VARCHAR NOT NULL,     -- année de cotisation. Exemple: "2026" pour l'année 2026-2027
-	paid BOOLEAN,              -- False si non payé, None si personne déjà venue mais non payé, True si payé
-	PRIMARY KEY (id)
 );
 
 CREATE TABLE sessions (
-	id INTEGER NOT NULL, 
-	atelier VARCHAR NOT NULL,  -- pose courte, pose longue, portrait
-	date DATE,                 -- date de la séance
-	start_time TIME,           -- heure de début
-	end_time TIME,             -- heure de fin
-	capacity INTEGER NOT NULL, -- nombre max de participants avant liste d'attente
-	cancelled BOOLEAN,         -- session annulée/supprimée
+	id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, 
+	atelier VARCHAR NOT NULL,               -- pose courte, pose longue, portrait
+	date DATE,                              -- date de la séance
+	start_time TIME,                        -- heure de début
+	end_time TIME,                          -- heure de fin
+	capacity INTEGER NOT NULL,              -- nombre max de participants avant liste d'attente
+	cancelled BOOLEAN DEFAULT '0' NOT NULL, -- session annulée/supprimée
 	created_at DATETIME, 
-	PRIMARY KEY (id)
 );
 
 CREATE TABLE registrations (
@@ -212,6 +204,8 @@ CREATE TABLE registrations (
 	session_id INTEGER NOT NULL, 
 	created_at DATETIME, 
 	PRIMARY KEY (id)
+	FOREIGN KEY(user_id) REFERENCES users (id), 
+	FOREIGN KEY(session_id) REFERENCES sessions (id)
 );
 
 CREATE TABLE notifications (
@@ -222,6 +216,17 @@ CREATE TABLE notifications (
 	sent_at DATETIME,        -- date d'envoi de la notification/mail
 	status VARCHAR NOT NULL, -- {pending, sent, delivered, rejected, failed}
 	PRIMARY KEY (id)
+	FOREIGN KEY(user_id) REFERENCES users (id), 
+	FOREIGN KEY(session_id) REFERENCES sessions (id)
+);
+
+CREATE TABLE subscriptions (
+	id INTEGER NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	year VARCHAR NOT NULL,     -- année de cotisation. Exemple: "2026" pour l'année 2026-2027
+	paid BOOLEAN,              -- False si non payé, None si personne déjà venue mais non payé, True si payé
+	PRIMARY KEY (id)
+	FOREIGN KEY(user_id) REFERENCES users (id)
 );
 ```
 
