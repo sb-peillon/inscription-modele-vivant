@@ -365,6 +365,9 @@ async def flet_main(page: ft.Page):
             widget_pool["dd_session"].options = dd_options
             if widget_pool["dd_session"].value and not any(opt.key == widget_pool["dd_session"].value for opt in dd_options):
                 widget_pool["dd_session"].value = None
+            # If there is only one session, select it by default
+            if len(dd_options) == 1:
+                widget_pool["dd_session"].value = dd_options[0].key
 
             # Update admin sessions dropdown (with '<Nouvelle>' in first position)
             admin_opts = [ft.dropdown.Option(key=NEW_SESSION_KEY, text=NEW_SESSION_KEY)]

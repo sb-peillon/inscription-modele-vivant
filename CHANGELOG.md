@@ -52,6 +52,7 @@ if self.__session:
 
 ### Changed
 * Sessions in dropdown lists and registration tabs are displayed by increasing order of date
+* Automatic selection of the session for registration if a single one exists
 
 ---
 
