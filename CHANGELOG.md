@@ -51,7 +51,7 @@ if self.__session:
 * PRAGMA foreign_keys = ON for SQLite
 
 ### Changed
-* Sessions in dropdown lists are displayed by date
+* Sessions in dropdown lists and registration tabs are displayed by increasing order of date
 
 ---
 

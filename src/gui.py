@@ -104,6 +104,19 @@ def is_session_not_past(s) -> bool:
         return True
     return sess_date >= today
 
+def session_recency_key(s):
+    """
+    Clé de tri des sessions.
+    Priorité à la date de la session, puis à la date de création, puis à l'id.
+    """
+    if s.date:
+        d = s.date if isinstance(s.date, date) and not isinstance(s.date, datetime) else s.date.date()
+    elif s.created_at:
+        d = s.created_at.date()
+    else:
+        d = date.min
+    return (d, s.id)
+
 def load_templates(path):
     # Load mail templates
     content = Path(path).read_text(encoding="utf-8")
@@ -335,8 +348,9 @@ async def flet_main(page: ft.Page):
             sessions = [s for s in all_sessions if is_session_not_past(s) and not s.cancelled]
             
             # Update user dropdown menu content
+            sorted_sessions = sorted(sessions, key=session_recency_key, reverse=False)
             dd_options = []
-            for s in sessions:
+            for s in sorted_sessions:
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
                 time_lbl = ""
                 if s.start_time:
@@ -352,17 +366,7 @@ async def flet_main(page: ft.Page):
             if widget_pool["dd_session"].value and not any(opt.key == widget_pool["dd_session"].value for opt in dd_options):
                 widget_pool["dd_session"].value = None
 
-            # Update admin sessions dropdown (de la plus récente à la plus ancienne, avec '<Nouvelle>' en tête)
-            def session_recency_key(s):
-                if s.date:
-                    d = s.date if isinstance(s.date, date) and not isinstance(s.date, datetime) else s.date.date()
-                elif s.created_at:
-                    d = s.created_at.date()
-                else:
-                    d = date.min
-                return (d, s.id)
-
-            sorted_sessions = sorted(sessions, key=session_recency_key, reverse=True)
+            # Update admin sessions dropdown (with '<Nouvelle>' in first position)
             admin_opts = [ft.dropdown.Option(key=NEW_SESSION_KEY, text=NEW_SESSION_KEY)]
             for s in sorted_sessions:
                 date_lbl = f" - {s.date.strftime('%d/%m/%Y')}" if s.date else ""
@@ -398,7 +402,7 @@ async def flet_main(page: ft.Page):
 
             # Rebuild tabs with user registrations if session list changed
             existing_tabs_keys = list(widget_pool["main_tables"].keys())
-            current_session_ids = [s.id for s in sessions]
+            current_session_ids = [s.id for s in sorted_sessions]
 
             if set(existing_tabs_keys) != set(current_session_ids) or len(widget_pool["tab_bar"].tabs) == 0:
                 widget_pool["main_tables"].clear()
@@ -409,7 +413,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["tab_bar_view"].controls.clear()
 
                 if sessions:
-                    for sess in sessions:
+                    for sess in sorted_sessions:
                         tbl_main = create_table(is_waitlist=False)
                         tbl_wait = create_table(is_waitlist=True)
                         widget_pool["main_tables"][sess.id] = tbl_main
@@ -482,7 +486,7 @@ async def flet_main(page: ft.Page):
             user_sub_map = {s.user_id: s.paid for s in year_subs}
 
             # Remplir les tables par session selon l'ordre d'inscription (id croissant)
-            for i, sess in enumerate(sessions):
+            for i, sess in enumerate(sorted_sessions):
                 regs = crud.get_registrations_by_session(db, sess.id)
                 capacity = sess.capacity
 
@@ -637,7 +641,7 @@ async def flet_main(page: ft.Page):
 
             # Sélection automatique de l'onglet si une session spécifique est demandée
             if selected_session_id is not None:
-                idx = next((i for i, s in enumerate(sessions) if s.id == selected_session_id), None)
+                idx = next((i for i, s in enumerate(sorted_sessions) if s.id == selected_session_id), None)
                 if idx is not None and 0 <= idx < len(sessions):
                     widget_pool["tabs_control"].selected_index = idx
 
