@@ -48,6 +48,10 @@ if self.__session:
 
 ### Added
 * Email address ending with @example.com, @example.org or @example.net forces accepts_notifications=False
+* PRAGMA foreign_keys = ON for SQLite
+
+### Changed
+* Sessions in dropdown lists are displayed by date
 
 ---
 

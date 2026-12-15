@@ -33,7 +33,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src import models
 from src.crud import is_exempt_email
-from src.database import Base, SQLALCHEMY_DATABASE_URL, SessionLocal, engine
+from src.database import Base, SQLALCHEMY_DATABASE_URL, SessionLocal, engine, enable_foreign_keys
 
 # Configuration du logger pour écrire explicitement sur sys.stdout
 logger = logging.getLogger("import_users")
@@ -246,6 +246,7 @@ def main():
     # Création du moteur et de la session
     if args.db_url:
         db_engine = create_engine(args.db_url)
+        enable_foreign_keys(db_engine)
         models.Base.metadata.create_all(bind=db_engine)
         session_factory = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
         db = session_factory()

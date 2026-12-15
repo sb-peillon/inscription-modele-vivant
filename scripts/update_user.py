@@ -24,7 +24,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.gui import format_phone_number
 from src import models, crud
-from src.database import SessionLocal, engine
+from src.database import SessionLocal, engine, enable_foreign_keys
 
 
 def format_paid_value(paid: Optional[bool]) -> str:
@@ -332,6 +332,7 @@ def main():
     # Database session setup
     if args.db_url:
         db_engine = create_engine(args.db_url)
+        enable_foreign_keys(db_engine)
         models.Base.metadata.create_all(bind=db_engine)
         session_factory = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
         db = session_factory()
@@ -342,6 +343,7 @@ def main():
             db_engine = create_engine(
                 f"sqlite:///{db_file}", connect_args={"check_same_thread": False}
             )
+            enable_foreign_keys(db_engine)
             models.Base.metadata.create_all(bind=db_engine)
             session_factory = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
             db = session_factory()
