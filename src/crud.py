@@ -6,7 +6,14 @@ from typing import Optional, Union, Tuple, List
 from sqlalchemy.orm import Session
 from . import models
 from . import schemas
-from .constants import SUBSCRIPTION_START_DATE
+from .constants import SUBSCRIPTION_START_DATE, NOTIFICATION_EXEMPT_EMAIL_SUFFIXES
+
+
+def is_exempt_email(email: Optional[str]) -> bool:
+    """Vrai si l'email se termine par @example.com, @example.org ou @example.net."""
+    if not email:
+        return False
+    return email.strip().lower().endswith(NOTIFICATION_EXEMPT_EMAIL_SUFFIXES)
 
 def get_subscription_start_month_day(start_date: Optional[Union[Tuple[int, int], list, str]] = None) -> Tuple[int, int]:
     """Retourne le tuple (mois, jour) pour le début de l'année de cotisation."""
@@ -56,12 +63,17 @@ def get_user_by_name_and_email(db: Session, nom: str, prenom: str, email: str):
     ).first()
 
 def create_user(db: Session, user: schemas.UserCreate):
+    # Un email de domaine exemple désactive les notifications, quelle que soit la valeur fournie
+    if is_exempt_email(user.email):
+        accepts_notifications = False
+    else:
+        accepts_notifications = user.accepts_notifications
     db_user = models.User(
         nom=user.nom,
         prenom=user.prenom,
         email=user.email,
         telephone=user.telephone,
-        accepts_notifications=user.accepts_notifications
+        accepts_notifications=accepts_notifications
     )
     db.add(db_user)
     db.commit()
@@ -74,12 +86,16 @@ def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone
     # On cherche par email uniquement
     db_user = get_user_by_email(db, email)
     if not db_user:
+        # Un email de domaine exemple désactive les notifications, quelle que soit la valeur fournie
+        effective_notifications = True if accepts_notifications is None else accepts_notifications
+        if is_exempt_email(email):
+            effective_notifications = False
         db_user = models.User(
             nom=nom,
             prenom=prenom,
             email=email,
             telephone=telephone,
-            accepts_notifications=accepts_notifications if accepts_notifications is not None else True
+            accepts_notifications=effective_notifications
         )
         db.add(db_user)
         db.commit()
@@ -102,6 +118,10 @@ def get_or_create_user(db: Session, nom: str, prenom: str, email: str, telephone
             updated = True
         if accepts_notifications is not None and db_user.accepts_notifications != accepts_notifications:
             db_user.accepts_notifications = accepts_notifications
+            updated = True
+        # Un email de domaine exemple désactive les notifications, même si une autre valeur a été fournie
+        if is_exempt_email(db_user.email) and db_user.accepts_notifications:
+            db_user.accepts_notifications = False
             updated = True
         if updated:
             db.commit()
@@ -130,6 +150,9 @@ def update_user(
         db_user.telephone = telephone
     if accepts_notifications is not None:
         db_user.accepts_notifications = accepts_notifications
+    # Un email de domaine exemple désactive les notifications, même si une autre valeur a été fournie
+    if is_exempt_email(db_user.email) and db_user.accepts_notifications:
+        db_user.accepts_notifications = False
     db.commit()
     db.refresh(db_user)
     return db_user

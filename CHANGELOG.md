@@ -44,6 +44,13 @@ if self.__session:
     )
 ```
 
+# v0.9.2 - 2026-12-XX
+
+### Added
+* Email address ending with @example.com, @example.org or @example.net forces accepts_notifications=False
+
+---
+
 # v0.9.1 - 2026-12-14
 
 ### Added

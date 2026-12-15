@@ -32,6 +32,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src import models
+from src.crud import is_exempt_email
 from src.database import Base, SQLALCHEMY_DATABASE_URL, SessionLocal, engine
 
 # Configuration du logger pour écrire explicitement sur sys.stdout
@@ -180,12 +181,13 @@ def import_users_from_csv(
                 continue
 
             # Cas valide : création de l'utilisateur
+            # Un email de domaine exemple désactive les notifications
             new_user = models.User(
                 prenom=prenom,
                 nom=nom,
                 email=email,
                 telephone=phone,
-                accepts_notifications=True,
+                accepts_notifications=not is_exempt_email(email),
                 created_at=datetime.now(timezone.utc),
             )
             db.add(new_user)

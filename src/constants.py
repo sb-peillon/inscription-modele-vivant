@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-APP_VERSION = "0.9.1"
+APP_VERSION = "0.9.2"
 
 # Taille maximale (en caractères) des champs texte des entrées utilisateur
 MAX_STRING_LENGTH = 48
@@ -28,3 +28,6 @@ DEFAULT_WIDGET_HEIGHT = 55  # TextField height
 # Paramétrable ici : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"
 SUBSCRIPTION_START_DATE: tuple[int, int] = (9, 1)
 
+# Domaines d'exemple : un email se terminant par l'un de ces domaines
+# est considéré comme un utilisateur de test : il n'accepte pas les notifications.
+NOTIFICATION_EXEMPT_EMAIL_SUFFIXES = ("@example.com", "@example.org", "@example.net")

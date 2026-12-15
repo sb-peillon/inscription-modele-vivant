@@ -140,6 +140,10 @@ def update_or_create_user(
         ):
             user.accepts_notifications = accepts_notifications
             modified = True
+        # Un email de domaine exemple désactive les notifications, même si une autre valeur a été fournie
+        if crud.is_exempt_email(user.email) and user.accepts_notifications:
+            user.accepts_notifications = False
+            modified = True
 
         after_paid = current_paid
         if paid_provided:
@@ -167,14 +171,16 @@ def update_or_create_user(
         print(f"[INFO] Aucun utilisateur existant avec l'email '{clean_email}'. Création d'un nouvel utilisateur.")
         print(f"[BEFORE] {format_user(None)}")
 
+        # Un email de domaine exemple désactive les notifications, quelle que soit la valeur fournie
+        effective_notifications = accepts_notifications if accepts_notifications is not None else True
+        if crud.is_exempt_email(clean_email):
+            effective_notifications = False
         new_user = models.User(
             nom=nom if nom is not None else "",
             prenom=prenom if prenom is not None else "",
             email=clean_email,
             telephone=format_phone_number(telephone) if telephone_provided else None,
-            accepts_notifications=(
-                accepts_notifications if accepts_notifications is not None else True
-            ),
+            accepts_notifications=effective_notifications,
             created_at=datetime.now(timezone.utc),
         )
         db.add(new_user)
