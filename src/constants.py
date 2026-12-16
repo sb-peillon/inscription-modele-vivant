@@ -22,7 +22,8 @@ ASSETS_DIR = PROJECT_ROOT / "assets"
 # GUI
 NEW_SESSION_KEY = "<Nouvelle>"
 DEFAULT_SESSION_CAPACITY = "10"  # String
-DEFAULT_WIDGET_HEIGHT = 55  # TextField height
+DEFAULT_WIDGET_HEIGHT = 55       # TextField height
+MAX_REGISTRATIONS = 100          # Max number of registrations per session
 
 # Date de début de l'année de cotisation (par défaut : 1er septembre)
 # Paramétrable ici : tuple (mois, jour) ex: (9, 1), ou chaîne "09-01"

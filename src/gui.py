@@ -23,6 +23,7 @@ from .constants import (
     DEFAULT_SESSION_CAPACITY,
     DEFAULT_WIDGET_HEIGHT,
     SUBSCRIPTION_START_DATE,
+    MAX_REGISTRATIONS,
 )
 from .crud import get_current_subscription_year
 from typing import Optional
@@ -766,6 +767,17 @@ async def flet_main(page: ft.Page):
                 target_reg_id = existing_reg.id
                 is_existing = True
             else:
+                # Vérifier le nombre total d'inscriptions pour cette session (inscrits + file d'attente)
+                regs = crud.get_registrations_by_session(db, session_id)
+                if len(regs) >= MAX_REGISTRATIONS:
+                    widget_pool["status_text"].value = (
+                        f"Nombre maximum d'inscriptions atteint pour cette session\n"
+                        f"Impossible de s'inscrire"
+                    )
+                    widget_pool["status_text"].color = ft.Colors.RED
+                    myupdate(page)
+                    return
+
                 # Déterminer la valeur réelle du téléphone à enregistrer
                 tel_to_save = None
                 if widget_pool["txt_tel"].value:
