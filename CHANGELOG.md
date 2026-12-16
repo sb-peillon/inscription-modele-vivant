@@ -44,13 +44,16 @@ if self.__session:
     )
 ```
 
-# v0.10.0 - 2026-12-15
+# v0.10.0 - 2026-12-16
 
 ### Changed
 * AUTOINCREMENT for tables "users" and "sessions"  (existing database incompatibility)
-* Max 100 registrations per session to avoid flooding
+* Max 100 registrations per session to avoid malicious flooding
 * Compute height for each selected registration tab to avoid nested scrollbar
- 
+
+### Fixed
+*  Display "no session" at start time instead of "loading sessions"
+
 ---
 
 # v0.9.2 - 2026-12-15

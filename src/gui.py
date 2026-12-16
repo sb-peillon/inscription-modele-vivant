@@ -1724,15 +1724,15 @@ async def flet_main(page: ft.Page):
         # Tabs
         widget_pool["tab_bar"] = ft.TabBar(
             scrollable=True,
-            tabs=[ft.Tab(label="Chargement...")]
+            tabs=[]
         )
         widget_pool["tab_bar_view"] = ft.TabBarView(
-            controls=[ft.Container(content=ft.Text("Chargement des ateliers...", italic=True), padding=20, expand=True)],
+            controls=[],
            height=420,
         )
         widget_pool["tabs_control"] = ft.Tabs(
-            length=1,
-            selected_index=0,
+            length=0,
+            selected_index=None,
             animation_duration=200,
             expand=True,
             on_change=on_tabs_changed, # for the python server to know the current tab

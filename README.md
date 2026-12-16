@@ -111,7 +111,7 @@ Json format: <http://127.0.0.1:8000/openapi.json>
 **Security reasons**
 * Ne surtout pas copier le fichier .env dans l'image Docker, ni dans Git  
 * Ne pas lancer Docker avec `sudo`, ni utiliser le port 80 dans Docker  
-```bash
+```dockerfile
 # Delete intermediate images
 docker image prune
 # Build image
@@ -170,6 +170,19 @@ mtr $IP
 
 Pour un hébergeur PaaS (Render, Railway, Hugging Face...) :  
 N'incluez pas le fichier .env. Allez simplement dans l'interface web de l'hébergeur, dans l'onglet "Environment Variables" (ou "Secrets"), et saisissez vos clés/valeurs une par une. L'hébergeur les injectera directement dans votre conteneur de manière sécurisée.
+
+## Big Splash screen for  ***assets/icons/loading-animation.png***
+
+In file `.venv/lib/python3.13/site-packages/flet_web/web/index.html`  
+Patch with following content by the end:
+```html
+      #loading img {
+        width: 400px;
+        max-width: 100vw;
+        max-height: 100vh;
+        object-fit: contain;
+      }
+```
 
 ## Database
 
