@@ -290,7 +290,68 @@ async def flet_main(page: ft.Page):
             # for the python server to know the current tab
             # and thus to not change the current tab when a load_data() refreshes the display
             widget_pool["tabs_control"].selected_index = int(e.data)
+            # Recalculer la hauteur du TabBarView pour l'onglet nouvellement sélectionné
+            update_tabbarview_height()
         except (ValueError, TypeError):
+            pass
+
+    def update_tabbarview_height():
+        """Calcule et applique la hauteur du TabBarView en fonction du contenu
+        de l'onglet actuellement sélectionné, pour éviter la scrollbar interne."""
+        try:
+            selected_idx = widget_pool["tabs_control"].selected_index
+            if selected_idx is None:
+                return
+            # Récupérer les IDs de session dans l'ordre des onglets
+            # Ils correspondent aux clés de widget_pool["main_tables"] / wait_tables
+            session_ids = list(widget_pool["main_tables"].keys())
+            if not session_ids or selected_idx >= len(session_ids):
+                return
+            sess_id = session_ids[selected_idx]
+
+            tbl_main = widget_pool["main_tables"].get(sess_id)
+            tbl_wait = widget_pool["wait_tables"].get(sess_id)
+            wait_container = widget_pool["wait_containers"].get(sess_id)
+
+            if not tbl_main:
+                return
+
+            # Estimation des hauteurs (en pixels)
+            # Basé sur les dimensions Material Design par défaut
+            ROW_HEIGHT = 48      # hauteur approximative d'une ligne DataTable
+            HEADER_ROW_HEIGHT = 48  # ligne d'en-tête du tableau
+            SECTION_HEADER_HEIGHT = 55  # Row avec Icon + Text ("Inscrits confirmés", "Liste d'attente")
+            DIVIDER_HEIGHT = 20
+            CONTAINER_PADDING_V = 10  # padding vertical du Container (haut et bas)
+
+            main_rows = len(tbl_main.rows)
+            main_height = (
+                SECTION_HEADER_HEIGHT
+                + HEADER_ROW_HEIGHT
+                + main_rows * ROW_HEIGHT
+            )
+
+            wait_height = 0
+            if wait_container and wait_container.visible and tbl_wait:
+                wait_rows = len(tbl_wait.rows)
+                wait_height = (
+                    DIVIDER_HEIGHT
+                    + SECTION_HEADER_HEIGHT
+                    + HEADER_ROW_HEIGHT
+                    + wait_rows * ROW_HEIGHT
+                )
+
+            total_height = CONTAINER_PADDING_V + main_height + wait_height + CONTAINER_PADDING_V
+
+            # Hauteur minimale pour éviter un TabBarView trop petit
+            min_height = 570  # 420
+            # Hauteur maximale pour ne pas dépasser l'écran (laisser place au formulaire)
+            max_height = 600
+
+            # widget_pool["tab_bar_view"].height = max(min_height, min(total_height, max_height))
+            widget_pool["tab_bar_view"].height = max(min_height, total_height)
+        except Exception:
+            # En cas d'erreur, ne pas bloquer l'affichage
             pass
 
 
@@ -428,7 +489,7 @@ async def flet_main(page: ft.Page):
                                 ft.Text("Liste d'attente", weight=ft.FontWeight.BOLD, size=16, color=ft.Colors.ORANGE_900),
                             ], spacing=8),
                             ft.Row([tbl_wait], scroll=ft.ScrollMode.AUTO)
-                        ], visible=False, spacing=10)
+                        ], visible=False, spacing=10, expand=True)
                         widget_pool["wait_containers"][sess.id] = wait_box
 
                         tab_scroll_col = ft.Column([
@@ -439,12 +500,13 @@ async def flet_main(page: ft.Page):
                             ft.Row([tbl_main], scroll=ft.ScrollMode.AUTO),
                             ft.Divider(height=20),
                             wait_box
-                        ], scroll=ft.ScrollMode.AUTO)
+                        ], scroll=ft.ScrollMode.AUTO, expand=True)
                         widget_pool["tab_scroll_cols"][sess.id] = tab_scroll_col
 
                         tab_content = ft.Container(
                             content=tab_scroll_col,
-                            padding=10
+                            padding=10,
+                            expand=True
                         )
 
                         tab_text = f"{sess.atelier}"
@@ -472,7 +534,8 @@ async def flet_main(page: ft.Page):
                     widget_pool["tab_bar_view"].controls.append(
                         ft.Container(
                             content=ft.Text("Aucun atelier programmé pour le moment.", italic=True, size=14, color=ft.Colors.GREY_600),
-                            padding=20
+                            padding=20,
+                            expand=True
                         )
                     )
                     widget_pool["tabs_control"].length = 1
@@ -647,6 +710,9 @@ async def flet_main(page: ft.Page):
                 idx = next((i for i, s in enumerate(sorted_sessions) if s.id == selected_session_id), None)
                 if idx is not None and 0 <= idx < len(sessions):
                     widget_pool["tabs_control"].selected_index = idx
+
+            # Calculer et appliquer la hauteur du TabBarView selon l'onglet sélectionné
+            update_tabbarview_height()
 
         finally:
             db.close()
@@ -1649,14 +1715,14 @@ async def flet_main(page: ft.Page):
             tabs=[ft.Tab(label="Chargement...")]
         )
         widget_pool["tab_bar_view"] = ft.TabBarView(
-            controls=[ft.Container(content=ft.Text("Chargement des ateliers...", italic=True), padding=20)],
-            expand=True
+            controls=[ft.Container(content=ft.Text("Chargement des ateliers...", italic=True), padding=20, expand=True)],
+           height=420,
         )
         widget_pool["tabs_control"] = ft.Tabs(
             length=1,
             selected_index=0,
             animation_duration=200,
-            height=480,
+            expand=True,
             on_change=on_tabs_changed, # for the python server to know the current tab
             content=ft.Column(
                 controls=[
