@@ -3,3 +3,8 @@ __pycache__/
 .env
 .git/
 *.pyc
+*.csv
+tests/
+security_considerations.md
+.continue/
+.vscode/

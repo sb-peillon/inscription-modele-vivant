@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-APP_VERSION = "0.9.2"
+APP_VERSION = "0.10.0"
 
 # Taille maximale (en caractères) des champs texte des entrées utilisateur
 MAX_STRING_LENGTH = 48

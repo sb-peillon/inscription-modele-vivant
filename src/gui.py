@@ -527,7 +527,7 @@ async def flet_main(page: ft.Page):
 
                     widget_pool["tabs_control"].length = len(sessions)
                     if widget_pool["tabs_control"].selected_index is None or widget_pool["tabs_control"].selected_index >= len(sessions):
-                        widget_pool["tabs_control"].selected_index = max(0, len(sessions) - 1)
+                        widget_pool["tabs_control"].selected_index = 0
                 else:
                     widget_pool["tab_bar"].tabs.append(
                         ft.Tab(label="Aucune session")

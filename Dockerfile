@@ -33,6 +33,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # 1. On récupère UNIQUEMENT les bibliothèques Python compilées à l'étape précédente
 COPY --from=builder /app/wheels /usr/local
 
+# To display big Splash screen
+COPY foobar index.htm[l] /usr/local/lib/python3.13/site-packages/flet_web/web/
+
 # 2. Sécurité : Gestion des utilisateurs et création propre du dossier /app/data pour stockage base SQLite
 RUN groupadd appgrp && useradd -m -g appgrp appuser && \
     mkdir -p /app/data && \
