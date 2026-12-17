@@ -397,5 +397,5 @@ app.mount("/", flet_fastapi.app(
     flet_main,
     assets_dir=str(ASSETS_DIR),
     session_timeout_seconds=SESSION_TIMEOUT,
-    no_cdn=True
+    # no_cdn=True  # requires text polices to be downloaded locally beforehand
 ))

@@ -430,6 +430,7 @@ async def flet_main(page: ft.Page):
             widget_pool["dd_session"].options = dd_options
             if widget_pool["dd_session"].value and not any(opt.key == widget_pool["dd_session"].value for opt in dd_options):
                 widget_pool["dd_session"].value = None
+                widget_pool["dd_session"].text = ""
             # If there is only one session, select it by default
             if len(dd_options) == 1:
                 widget_pool["dd_session"].value = dd_options[0].key
@@ -817,6 +818,7 @@ async def flet_main(page: ft.Page):
 
                 # Reset form inputs
                 widget_pool["dd_session"].value = None
+                widget_pool["dd_session"].text = ""
                 widget_pool["txt_email"].value = ""
                 widget_pool["txt_prenom"].value = ""
                 widget_pool["txt_nom"].value = ""
@@ -1009,6 +1011,7 @@ async def flet_main(page: ft.Page):
             widget_pool["status_text"].color = ft.Colors.ORANGE_800
 
             widget_pool["dd_session"].value = None
+            widget_pool["dd_session"].text = ""
             widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
             widget_pool["txt_admin_atelier"].value = ""
             widget_pool["txt_admin_date"].value = ""
@@ -1110,6 +1113,7 @@ async def flet_main(page: ft.Page):
                 widget_pool["status_text"].value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
                 widget_pool["status_text"].color = ft.Colors.GREEN_700
                 widget_pool["dd_session"].value = None
+                widget_pool["dd_session"].text = ""
                 widget_pool["txt_admin_atelier"].value = ""
                 widget_pool["txt_admin_date"].value = ""
                 widget_pool["txt_admin_start_time"].value = ""
@@ -1449,6 +1453,7 @@ async def flet_main(page: ft.Page):
                 )
                 context_pool["is_admin"] = True
                 widget_pool["dd_session"].value = None
+                widget_pool["dd_session"].text = ""
                 widget_pool["txt_email"].value = "" # contain password
                 context_pool["autocompleted_email"] = None
                 widget_pool["status_text"].value = "Mode administrateur activé."
@@ -1931,6 +1936,7 @@ async def flet_main(page: ft.Page):
         # by emptying widgets
         # These lines don't work if placed in on_page_connect()
         widget_pool["dd_session"].value = None
+        widget_pool["dd_session"].text = ""
         widget_pool["txt_email"].value = ""
         widget_pool["txt_prenom"].value = ""
         widget_pool["txt_nom"].value = ""
