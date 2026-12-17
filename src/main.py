@@ -20,6 +20,7 @@ import flet.fastapi as flet_fastapi
 from .gui import flet_main
 from .constants import (
     ASSETS_DIR,
+    SESSION_TIMEOUT,
     APP_VERSION,
     BAD_PASSWD_PENALTY,
     MAX_FAILED_ATTEMPTS,
@@ -392,4 +393,9 @@ def delete_subscription(subscription_id: int, db: Session = Depends(get_db)):
     return {"message": "Cotisation supprimée avec succès"}
 
 # Intégration de l'application GUI Flet sur la racine Web / avec les assets du dossier data
-app.mount("/", flet_fastapi.app(flet_main, assets_dir=str(ASSETS_DIR)))
+app.mount("/", flet_fastapi.app(
+    flet_main,
+    assets_dir=str(ASSETS_DIR),
+    session_timeout_seconds=SESSION_TIMEOUT,
+    no_cdn=True
+))

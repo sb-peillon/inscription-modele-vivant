@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-APP_VERSION = "0.10.0"
+APP_VERSION = "0.10.1"
 
 # Taille maximale (en caractères) des champs texte des entrées utilisateur
 MAX_STRING_LENGTH = 48
@@ -18,6 +18,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SECURITY_LOG_FILE = PROJECT_ROOT / "data" / "security.log"
 DB_PATH = PROJECT_ROOT / "data" / "inscriptions.db"
 ASSETS_DIR = PROJECT_ROOT / "assets"
+
+SESSION_TIMEOUT = 1200  # 20 minutes
 
 # GUI
 NEW_SESSION_KEY = "<Nouvelle>"

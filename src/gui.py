@@ -33,10 +33,13 @@ from .mail_notification import send_mail_async
 from .security import (
     security_logger,
     admin_login_attempts,
+    admin_auth_cache,
     constant_time_compare,
 )
 
 logger = logging.getLogger(__name__)
+# ft.context.disable_auto_update()
+
 
 def format_local_datetime(dt: datetime) -> str:
     """
@@ -140,7 +143,7 @@ def myupdate(page: ft.Page):
 
 async def flet_main(page: ft.Page):
     ip = page.client_ip or "127.0.0.1"
-    security_logger.info(f"[CONNEXION] Client connecté : (IP: {ip} - session {page.session.id})")
+    security_logger.info(f"[CONNECTION] Client connecté : (IP: {ip} - session {page.session.id})")
     security_logger.info(page.client_user_agent)
     security_logger.info(page.platform)
 
@@ -1005,6 +1008,7 @@ async def flet_main(page: ft.Page):
             widget_pool["status_text"].value = f"Session '{sess_name}' et toutes ses inscriptions sont supprimées."
             widget_pool["status_text"].color = ft.Colors.ORANGE_800
 
+            widget_pool["dd_session"].value = None
             widget_pool["dd_admin_sessions"].value = NEW_SESSION_KEY
             widget_pool["txt_admin_atelier"].value = ""
             widget_pool["txt_admin_date"].value = ""
@@ -1105,6 +1109,7 @@ async def flet_main(page: ft.Page):
                 created_session_id = new_sess.id
                 widget_pool["status_text"].value = f"Nouvelle session '{atelier_val}' ajoutée avec succès !"
                 widget_pool["status_text"].color = ft.Colors.GREEN_700
+                widget_pool["dd_session"].value = None
                 widget_pool["txt_admin_atelier"].value = ""
                 widget_pool["txt_admin_date"].value = ""
                 widget_pool["txt_admin_start_time"].value = ""
@@ -1401,6 +1406,9 @@ async def flet_main(page: ft.Page):
     async def on_toggle_admin(e):
         if not context_pool["is_admin"]:
             client_ip = page.client_ip or "127.0.0.1"
+            session_id = page.session.id
+            cache_key = (client_ip, session_id)
+
             now = time.time()
             ip_data = admin_login_attempts.get(client_ip, {"failed_attempts": 0, "locked_until": 0.0})
             entered_pwd = (widget_pool["txt_email"].value or "").strip()
@@ -1431,11 +1439,13 @@ async def flet_main(page: ft.Page):
                     os.getenv("API_KEY"),
                 ] if p
             ]
-            if entered_pwd and any(constant_time_compare(entered_pwd, p) for p in valid_passwords):
+            if admin_auth_cache.get(cache_key) or (entered_pwd and any(constant_time_compare(entered_pwd, p) for p in valid_passwords)):
                 # Connexion réussie : réinitialisation des échecs pour cette IP
                 admin_login_attempts[client_ip] = {"failed_attempts": 0, "locked_until": 0.0}
+                # Mémoriser l'authentification pour ce tuple (IP, session_id)
+                admin_auth_cache[cache_key] = True
                 security_logger.info(
-                    f"[ADMIN_AUTH] Connexion admin RÉUSSIE depuis l'IP {client_ip}."
+                    f"[ADMIN_AUTH] Connexion admin RÉUSSIE depuis l'IP {client_ip}, session {session_id}."
                 )
                 context_pool["is_admin"] = True
                 widget_pool["dd_session"].value = None
@@ -1905,7 +1915,7 @@ async def flet_main(page: ft.Page):
 
         try:
             ip = page.client_ip or "127.0.0.1"
-            security_logger.info(f"[DÉCONNEXION] Client déconnecté : (IP: {ip} - session {page.session.id})")
+            security_logger.info(f"[DISCONNECTION] Client déconnecté : (IP: {ip} - session {page.session.id})")
         except Exception:
             pass
 
@@ -1937,6 +1947,22 @@ async def flet_main(page: ft.Page):
         widget_pool["tab_bar"].tabs.clear()
         widget_pool["tab_bar_view"].controls.clear()
 
+    async def on_page_close(e):
+        # 'on_close' intervient lorsque cette session expire.
+        try:
+            ip = page.client_ip or "127.0.0.1"
+            session_id = page.session.id
+            cache_key = (ip, session_id)
+            # Purger le cache d'authentification admin pour ce tuple (IP, session_id)
+            if cache_key in admin_auth_cache:
+                del admin_auth_cache[cache_key]
+                security_logger.info(
+                    f"[ADMIN_AUTH] Session expirée - cache admin purgé pour IP {ip}, session {session_id}."
+                )
+            security_logger.info(f"[CLOSE] Client fermé : (IP: {ip} - session {session_id})")
+        except Exception:
+            pass
+
     async def on_page_connect(e):
         # Reconnexion d'un client à une session existante
         # 'main(page)' n'est appelé que lors de la création initiale de la session
@@ -1945,7 +1971,7 @@ async def flet_main(page: ft.Page):
             await asyncio.sleep(0.3)
 
             ip = page.client_ip or "127.0.0.1"
-            security_logger.info(f"[RECONNEXION] Client reconnecté : (IP: {ip} - session {page.session.id})")
+            security_logger.info(f"[RECONNECTION] Client reconnecté : (IP: {ip} - session {page.session.id})")
 
             # page.remove(widget_pool["main_column"])
             # page.overlay.clear() # Élimine les résidus de widgets masqués (popups, datepickers) qui bloquent souvent l'interface
@@ -1973,3 +1999,4 @@ async def flet_main(page: ft.Page):
     page.pubsub.subscribe(on_broadcast)
     page.on_connect = on_page_connect
     page.on_disconnect = on_page_disconnect
+    page.on_close = on_page_close

@@ -13,6 +13,10 @@ from .constants import MAX_FAILED_ATTEMPTS, LOCKOUT_DURATION, SECURITY_LOG_FILE
 admin_login_attempts: dict[str, dict] = {}
 api_login_attempts: dict[str, dict] = {}
 
+# Cache des authentifications admin réussies par tuple (IP, session_id)
+# { (client_ip, session_id): True } - maintenu jusqu'à déconnexion de session
+admin_auth_cache: dict[tuple[str, str], bool] = {}
+
 security_logger = logging.getLogger("atelier_blanc.security")
 security_logger.setLevel(logging.INFO)
 if not security_logger.handlers:

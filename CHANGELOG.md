@@ -44,6 +44,14 @@ if self.__session:
     )
 ```
 
+# v0.10.1 - 2026-12-17
+
+### Added
+* Store admin password in cache for the live session
+* Set max session duration to 20 minutes
+
+---
+
 # v0.10.0 - 2026-12-16
 
 ### Changed
